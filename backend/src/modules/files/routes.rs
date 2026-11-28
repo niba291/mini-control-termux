@@ -32,6 +32,12 @@ struct RenameQuery {
     to: Option<String>,
 }
 
+#[derive(Deserialize)]
+struct DeleteQuery {
+    path: Option<String>,
+    recursive: Option<String>,
+}
+
 #[derive(Serialize)]
 struct FileEntry {
     name: String,
@@ -251,8 +257,6 @@ async fn upload(
         )));
     }
 
-    // Write to a temporary file in the same directory and rename on success,
-    // so a failed upload never leaves a partial file behind.
     let stamp = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_nanos())
@@ -385,6 +389,63 @@ async fn rename(
     }))
 }
 
+#[derive(Serialize)]
+struct DeleteResponse {
+    path: String,
+    recursive: bool,
+}
+
+async fn delete_entry(
+    State(state): State<AppState>,
+    Query(query): Query<DeleteQuery>,
+) -> Result<Json<DeleteResponse>, AppError> {
+    let root = state.root();
+    let path = query
+        .path
+        .as_deref()
+        .filter(|path| !path.is_empty())
+        .ok_or_else(|| AppError::BadRequest("missing `path` query parameter".to_string()))?;
+
+    let recursive = match query.recursive.as_deref() {
+        None | Some("false") => false,
+        Some("true") => true,
+        Some(other) => {
+            return Err(AppError::BadRequest(format!(
+                "invalid `recursive` value: {other} (expected true or false)"
+            )))
+        }
+    };
+
+    let (parent, name) = resolve_parent(root, path).await?;
+    let target = parent.join(&name);
+
+    // lstat: a symlink is deleted itself, never its target.
+    let metadata = fs::symlink_metadata(&target)
+        .await
+        .map_err(|err| io_error(err, &target))?;
+
+    if metadata.is_dir() {
+        if recursive {
+            fs::remove_dir_all(&target)
+                .await
+                .map_err(|err| io_error(err, &target))?;
+        } else {
+            fs::remove_dir(&target)
+                .await
+                .map_err(|err| io_error(err, &target))?;
+        }
+    } else {
+        fs::remove_file(&target)
+            .await
+            .map_err(|err| io_error(err, &target))?;
+    }
+
+    Ok(Json(DeleteResponse {
+        path: target.to_string_lossy().into_owned(),
+        recursive,
+    }))
+}
+
 fn content_type(path: &Path) -> &'static str {
     let extension = path
         .extension()
@@ -455,13 +516,16 @@ fn io_error(err: std::io::Error, path: &Path) -> AppError {
         std::io::ErrorKind::InvalidInput => {
             AppError::BadRequest(format!("invalid path: {}", path.display()))
         }
+        std::io::ErrorKind::DirectoryNotEmpty => {
+            AppError::Conflict(format!("directory not empty: {}", path.display()))
+        }
         _ => AppError::Internal(format!("{}: {err}", path.display())),
     }
 }
 
 pub fn router() -> Router<AppState> {
     Router::new()
-        .route("/", get(list_dir))
+        .route("/", get(list_dir).delete(delete_entry))
         .route("/content", get(download).put(upload))
         .route("/mkdir", post(mkdir))
         .route("/rename", post(rename))
