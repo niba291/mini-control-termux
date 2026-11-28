@@ -8,7 +8,7 @@ use axum::{
     extract::{Query, State},
     http::{header, HeaderValue, StatusCode},
     response::Response,
-    routing::get,
+    routing::{get, post},
     Json, Router,
 };
 use futures_util::TryStreamExt;
@@ -24,6 +24,12 @@ use crate::{core::error::AppError, state::AppState};
 #[derive(Deserialize)]
 struct PathQuery {
     path: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct RenameQuery {
+    from: Option<String>,
+    to: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -49,6 +55,43 @@ fn resolve(root: &Path, path: &str) -> PathBuf {
         path.to_path_buf()
     } else {
         root.join(path)
+    }
+}
+
+/// Resolve a client path to a canonical parent directory plus the final entry
+/// name. The last component is intentionally not resolved, so operations act
+/// on a symlink itself rather than on its target.
+async fn resolve_parent(root: &Path, path: &str) -> Result<(PathBuf, String), AppError> {
+    let requested = resolve(root, path);
+    let name = requested
+        .file_name()
+        .map(|name| name.to_string_lossy().into_owned())
+        .filter(|name| !name.is_empty() && name != "." && name != "..")
+        .ok_or_else(|| AppError::BadRequest("path must include a file name".to_string()))?;
+
+    let parent = requested
+        .parent()
+        .ok_or_else(|| AppError::BadRequest("path must include a file name".to_string()))?;
+    let parent = fs::canonicalize(parent)
+        .await
+        .map_err(|err| io_error(err, parent))?;
+
+    if !parent.starts_with(root) {
+        return Err(AppError::Forbidden(format!(
+            "path outside the allowed root: {}",
+            requested.display()
+        )));
+    }
+
+    Ok((parent, name))
+}
+
+/// Check for any entry without following symlinks, so dangling links count.
+async fn entry_exists(path: &Path) -> Result<bool, AppError> {
+    match fs::symlink_metadata(path).await {
+        Ok(_) => Ok(true),
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(false),
+        Err(err) => Err(io_error(err, path)),
     }
 }
 
@@ -210,33 +253,10 @@ async fn upload(
         .filter(|path| !path.is_empty())
         .ok_or_else(|| AppError::BadRequest("missing `path` query parameter".to_string()))?;
 
-    let requested = resolve(root, path);
-    let name = requested
-        .file_name()
-        .map(|name| name.to_string_lossy().into_owned())
-        .filter(|name| !name.is_empty() && name != "." && name != "..")
-        .ok_or_else(|| AppError::BadRequest("path must include a file name".to_string()))?;
-
-    let parent = requested
-        .parent()
-        .ok_or_else(|| AppError::BadRequest("path must include a file name".to_string()))?;
-    let parent = fs::canonicalize(parent)
-        .await
-        .map_err(|err| io_error(err, parent))?;
-
-    if !parent.starts_with(root) {
-        return Err(AppError::Forbidden(format!(
-            "path outside the allowed root: {}",
-            requested.display()
-        )));
-    }
-
+    let (parent, name) = resolve_parent(root, path).await?;
     let destination = parent.join(&name);
 
-    if fs::try_exists(&destination)
-        .await
-        .map_err(|err| io_error(err, &destination))?
-    {
+    if entry_exists(&destination).await? {
         return Err(AppError::Conflict(format!(
             "path already exists: {}",
             destination.display()
@@ -288,6 +308,94 @@ async fn upload(
             size,
         }),
     ))
+}
+
+#[derive(Serialize)]
+struct MkdirResponse {
+    path: String,
+}
+
+async fn mkdir(
+    State(state): State<AppState>,
+    Query(query): Query<PathQuery>,
+) -> Result<(StatusCode, Json<MkdirResponse>), AppError> {
+    let root = state.root();
+    let path = query
+        .path
+        .as_deref()
+        .filter(|path| !path.is_empty())
+        .ok_or_else(|| AppError::BadRequest("missing `path` query parameter".to_string()))?;
+
+    let (parent, name) = resolve_parent(root, path).await?;
+    let destination = parent.join(&name);
+
+    if entry_exists(&destination).await? {
+        return Err(AppError::Conflict(format!(
+            "path already exists: {}",
+            destination.display()
+        )));
+    }
+
+    fs::create_dir(&destination)
+        .await
+        .map_err(|err| io_error(err, &destination))?;
+
+    Ok((
+        StatusCode::CREATED,
+        Json(MkdirResponse {
+            path: destination.to_string_lossy().into_owned(),
+        }),
+    ))
+}
+
+#[derive(Serialize)]
+struct RenameResponse {
+    from: String,
+    to: String,
+}
+
+async fn rename(
+    State(state): State<AppState>,
+    Query(query): Query<RenameQuery>,
+) -> Result<Json<RenameResponse>, AppError> {
+    let root = state.root();
+    let from = query
+        .from
+        .as_deref()
+        .filter(|path| !path.is_empty())
+        .ok_or_else(|| AppError::BadRequest("missing `from` query parameter".to_string()))?;
+    let to = query
+        .to
+        .as_deref()
+        .filter(|path| !path.is_empty())
+        .ok_or_else(|| AppError::BadRequest("missing `to` query parameter".to_string()))?;
+
+    let (source_parent, source_name) = resolve_parent(root, from).await?;
+    let (dest_parent, dest_name) = resolve_parent(root, to).await?;
+
+    let source = source_parent.join(&source_name);
+    let destination = dest_parent.join(&dest_name);
+
+    // lstat: a symlink is renamed itself, never its target.
+    fs::symlink_metadata(&source)
+        .await
+        .map_err(|err| io_error(err, &source))?;
+
+    if entry_exists(&destination).await? {
+        return Err(AppError::Conflict(format!(
+            "path already exists: {}",
+            destination.display()
+        )));
+    }
+
+    fs::rename(&source, &destination)
+        .await
+        .map_err(|err| io_error(err, &source))?;
+
+    Ok(Json(RenameResponse {
+        from: source.to_string_lossy().into_owned(),
+        to: destination.to_string_lossy().into_owned(),
+    }))
 }
 
 fn content_type(path: &Path) -> &'static str {
@@ -356,6 +464,12 @@ fn io_error(err: std::io::Error, path: &Path) -> AppError {
         std::io::ErrorKind::NotADirectory => {
             AppError::BadRequest(format!("not a directory: {}", path.display()))
         }
+        std::io::ErrorKind::AlreadyExists => {
+            AppError::Conflict(format!("path already exists: {}", path.display()))
+        }
+        std::io::ErrorKind::InvalidInput => {
+            AppError::BadRequest(format!("invalid path: {}", path.display()))
+        }
         _ => AppError::Internal(format!("{}: {err}", path.display())),
     }
 }
@@ -364,4 +478,6 @@ pub fn router() -> Router<AppState> {
     Router::new()
         .route("/", get(list_dir))
         .route("/content", get(download).put(upload))
+        .route("/mkdir", post(mkdir))
+        .route("/rename", post(rename))
 }

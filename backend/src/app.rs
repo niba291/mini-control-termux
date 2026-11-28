@@ -30,6 +30,8 @@ async fn root() -> Json<ServerInfo> {
             "/api/files",
             "/api/files/content?path=...",
             "PUT /api/files/content?path=...",
+            "POST /api/files/mkdir?path=...",
+            "POST /api/files/rename?from=...&to=...",
         ],
     })
 }
