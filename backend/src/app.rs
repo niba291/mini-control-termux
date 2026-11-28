@@ -29,7 +29,7 @@ async fn root() -> Json<ServerInfo> {
             "/api/modules",
             "/api/files",
             "/api/files/content?path=...",
-            "PUT /api/files/content?path=...",
+            "PUT /api/files/content?path=...[&overwrite=true]",
             "POST /api/files/mkdir?path=...",
             "POST /api/files/rename?from=...&to=...",
             "DELETE /api/files?path=...[&recursive=true]",

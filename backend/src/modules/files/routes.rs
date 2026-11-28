@@ -38,6 +38,12 @@ struct DeleteQuery {
     recursive: Option<String>,
 }
 
+#[derive(Deserialize)]
+struct UploadQuery {
+    path: Option<String>,
+    overwrite: Option<String>,
+}
+
 #[derive(Serialize)]
 struct FileEntry {
     name: String,
@@ -233,11 +239,12 @@ async fn download(
 struct UploadResponse {
     path: String,
     size: u64,
+    overwritten: bool,
 }
 
 async fn upload(
     State(state): State<AppState>,
-    Query(query): Query<PathQuery>,
+    Query(query): Query<UploadQuery>,
     body: Body,
 ) -> Result<(StatusCode, Json<UploadResponse>), AppError> {
     let root = state.root();
@@ -247,15 +254,41 @@ async fn upload(
         .filter(|path| !path.is_empty())
         .ok_or_else(|| AppError::BadRequest("missing `path` query parameter".to_string()))?;
 
+    let overwrite = match query.overwrite.as_deref() {
+        None | Some("false") => false,
+        Some("true") => true,
+        Some(other) => {
+            return Err(AppError::BadRequest(format!(
+                "invalid `overwrite` value: {other} (expected true or false)"
+            )))
+        }
+    };
+
     let (parent, name) = resolve_parent(root, path).await?;
     let destination = parent.join(&name);
 
-    if entry_exists(&destination).await? {
-        return Err(AppError::Conflict(format!(
-            "path already exists: {}",
-            destination.display()
-        )));
+    let existing = match fs::symlink_metadata(&destination).await {
+        Ok(metadata) => Some(metadata),
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => None,
+        Err(err) => return Err(io_error(err, &destination)),
+    };
+
+    if let Some(metadata) = &existing {
+        if metadata.is_dir() {
+            return Err(AppError::Conflict(format!(
+                "path is a directory: {}",
+                destination.display()
+            )));
+        }
+        if !overwrite {
+            return Err(AppError::Conflict(format!(
+                "path already exists: {}",
+                destination.display()
+            )));
+        }
     }
+
+    let overwritten = existing.is_some();
 
     let stamp = SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -294,10 +327,15 @@ async fn upload(
     };
 
     Ok((
-        StatusCode::CREATED,
+        if overwritten {
+            StatusCode::OK
+        } else {
+            StatusCode::CREATED
+        },
         Json(UploadResponse {
             path: destination.to_string_lossy().into_owned(),
             size,
+            overwritten,
         }),
     ))
 }
@@ -419,7 +457,6 @@ async fn delete_entry(
     let (parent, name) = resolve_parent(root, path).await?;
     let target = parent.join(&name);
 
-    // lstat: a symlink is deleted itself, never its target.
     let metadata = fs::symlink_metadata(&target)
         .await
         .map_err(|err| io_error(err, &target))?;
