@@ -1,22 +1,31 @@
 use std::{
     path::{Path, PathBuf},
     process::Stdio,
+    sync::Arc,
     time::{SystemTime, UNIX_EPOCH},
 };
 
 use axum::{
-    extract::{rejection::JsonRejection, Path as AxumPath, State},
+    extract::{rejection::JsonRejection, Path as AxumPath, Query, State},
     http::StatusCode,
     routing::{delete, get, post},
     Json, Router,
 };
 use serde::{Deserialize, Serialize};
-use tokio::{fs, process::Command};
+use tokio::{
+    fs,
+    io::{AsyncRead, AsyncReadExt, BufReader},
+    process::Command,
+    sync::Mutex,
+};
 
 use crate::{
     core::{
         error::AppError,
-        services::{ServiceRecord, ServiceStatus},
+        services::{
+            LogBuffer, LogLine, LogStream, ServiceRecord, ServiceStatus, MAX_LINE_BYTES,
+            MAX_LOG_LINES,
+        },
     },
     state::AppState,
 };
@@ -85,8 +94,8 @@ async fn start_service(
         .arg(command_line)
         .current_dir(&cwd)
         .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null());
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
 
     let mut child = command
         .spawn()
@@ -95,6 +104,9 @@ async fn start_service(
     let pid = child
         .id()
         .ok_or_else(|| AppError::Internal(format!("service `{name}` has no pid")))?;
+
+    let stdout = child.stdout.take();
+    let stderr = child.stderr.take();
 
     let record = ServiceRecord {
         name: name.to_string(),
@@ -106,10 +118,20 @@ async fn start_service(
             .map(|duration| duration.as_secs())
             .unwrap_or(0),
         status: ServiceStatus::Running,
+        logs: Arc::new(Mutex::new(LogBuffer::default())),
     };
 
     services.insert(name.to_string(), record.clone());
     drop(services);
+
+    // Capture both streams into the shared, bounded log buffer.
+    let logs = record.logs.clone();
+    if let Some(stdout) = stdout {
+        tokio::spawn(capture(stdout, logs.clone(), LogStream::Stdout));
+    }
+    if let Some(stderr) = stderr {
+        tokio::spawn(capture(stderr, logs, LogStream::Stderr));
+    }
 
     let services = state.services().clone();
     let tracked_name = name.to_string();
@@ -199,6 +221,123 @@ async fn delete_service(
     Ok(Json(DeleteResponse { name }))
 }
 
+/// Read a service stream line by line, truncating overly long lines, and push
+/// the result into the shared log buffer.
+async fn capture<R>(reader: R, logs: Arc<Mutex<LogBuffer>>, stream: LogStream)
+where
+    R: AsyncRead + Unpin,
+{
+    let mut reader = BufReader::new(reader);
+    let mut chunk = [0u8; 4096];
+    let mut pending: Vec<u8> = Vec::new();
+
+    loop {
+        let read = match reader.read(&mut chunk).await {
+            Ok(0) => break,
+            Ok(read) => read,
+            Err(_) => break,
+        };
+
+        for &byte in &chunk[..read] {
+            if byte == b'\n' {
+                push_log(&logs, &stream, &pending).await;
+                pending.clear();
+            } else if pending.len() < MAX_LINE_BYTES {
+                pending.push(byte);
+            }
+        }
+    }
+
+    if !pending.is_empty() {
+        push_log(&logs, &stream, &pending).await;
+    }
+}
+
+async fn push_log(logs: &Arc<Mutex<LogBuffer>>, stream: &LogStream, bytes: &[u8]) {
+    let line = String::from_utf8_lossy(bytes)
+        .trim_end_matches('\r')
+        .to_string();
+
+    logs.lock().await.push(stream.clone(), line);
+}
+
+#[derive(Deserialize)]
+struct LogsQuery {
+    lines: Option<String>,
+}
+
+#[derive(Serialize)]
+struct LogsResponse {
+    name: String,
+    total: usize,
+    returned: usize,
+    lines: Vec<LogLine>,
+}
+
+async fn service_logs(
+    State(state): State<AppState>,
+    AxumPath(name): AxumPath<String>,
+    Query(query): Query<LogsQuery>,
+) -> Result<Json<LogsResponse>, AppError> {
+    let requested = match query.lines.as_deref() {
+        None => 200,
+        Some(value) => value
+            .parse::<usize>()
+            .map_err(|_| AppError::BadRequest(format!("invalid `lines` value: {value}")))?,
+    };
+
+    if requested == 0 {
+        return Err(AppError::BadRequest(
+            "`lines` must be greater than 0".to_string(),
+        ));
+    }
+
+    let record = {
+        let services = state.services().lock().await;
+        services
+            .get(&name)
+            .cloned()
+            .ok_or_else(|| AppError::NotFound(format!("service not found: {name}")))?
+    };
+
+    let logs = record.logs.lock().await;
+    let total = logs.len();
+    let lines = logs.tail(requested.min(MAX_LOG_LINES));
+
+    Ok(Json(LogsResponse {
+        name,
+        total,
+        returned: lines.len(),
+        lines,
+    }))
+}
+
+#[derive(Serialize)]
+struct ClearLogsResponse {
+    name: String,
+    cleared: bool,
+}
+
+async fn clear_logs(
+    State(state): State<AppState>,
+    AxumPath(name): AxumPath<String>,
+) -> Result<Json<ClearLogsResponse>, AppError> {
+    let record = {
+        let services = state.services().lock().await;
+        services
+            .get(&name)
+            .cloned()
+            .ok_or_else(|| AppError::NotFound(format!("service not found: {name}")))?
+    };
+
+    record.logs.lock().await.clear();
+
+    Ok(Json(ClearLogsResponse {
+        name,
+        cleared: true,
+    }))
+}
+
 async fn resolve_cwd(state: &AppState, cwd: Option<&str>) -> Result<PathBuf, AppError> {
     let root = state.root();
 
@@ -256,6 +395,7 @@ pub fn router() -> Router<AppState> {
     Router::new()
         .route("/", get(list_services).post(start_service))
         .route("/{name}/stop", post(stop_service))
+        .route("/{name}/logs", get(service_logs).delete(clear_logs))
         .route("/{name}", delete(delete_service))
 }
 
