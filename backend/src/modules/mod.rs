@@ -9,6 +9,7 @@ use serde::Serialize;
 
 pub mod files;
 pub mod health;
+pub mod services;
 pub mod system;
 
 use crate::{
@@ -32,5 +33,6 @@ pub fn router() -> Router<AppState> {
         .nest("/health", health::routes::router())
         .nest("/files", files::routes::router())
         .nest("/system", system::routes::router())
+        .nest("/services", services::routes::router())
         .route("/modules", get(list_modules))
 }

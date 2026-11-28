@@ -35,6 +35,10 @@ async fn root() -> Json<ServerInfo> {
             "DELETE /api/files?path=...[&recursive=true]",
             "/api/system/processes",
             "/api/system/info",
+            "/api/services",
+            "POST /api/services",
+            "POST /api/services/{name}/stop",
+            "DELETE /api/services/{name}",
         ],
     })
 }
