@@ -47,8 +47,6 @@ struct ListResponse {
     entries: Vec<FileEntry>,
 }
 
-/// Join a client path against the root. Relative paths are resolved against
-/// the root; absolute paths are accepted and validated later.
 fn resolve(root: &Path, path: &str) -> PathBuf {
     let path = Path::new(path);
     if path.is_absolute() {
@@ -58,9 +56,6 @@ fn resolve(root: &Path, path: &str) -> PathBuf {
     }
 }
 
-/// Resolve a client path to a canonical parent directory plus the final entry
-/// name. The last component is intentionally not resolved, so operations act
-/// on a symlink itself rather than on its target.
 async fn resolve_parent(root: &Path, path: &str) -> Result<(PathBuf, String), AppError> {
     let requested = resolve(root, path);
     let name = requested
@@ -86,7 +81,6 @@ async fn resolve_parent(root: &Path, path: &str) -> Result<(PathBuf, String), Ap
     Ok((parent, name))
 }
 
-/// Check for any entry without following symlinks, so dangling links count.
 async fn entry_exists(path: &Path) -> Result<bool, AppError> {
     match fs::symlink_metadata(path).await {
         Ok(_) => Ok(true),
@@ -105,8 +99,6 @@ async fn list_dir(
         _ => root.to_path_buf(),
     };
 
-    // Canonicalizing resolves `..`, symlinks and relative segments, so the
-    // root check below is done against the real target.
     let dir = fs::canonicalize(&requested)
         .await
         .map_err(|err| io_error(err, &requested))?;
@@ -139,9 +131,6 @@ async fn list_dir(
     {
         let path = entry.path();
         let file_type = entry.file_type().await.map_err(|err| io_error(err, &path))?;
-        // Neither `file_type` nor `entry.metadata()` follow symlinks, so a
-        // symlink is listed as a regular entry. If the client later requests
-        // it, `canonicalize` resolves the target and the root check applies.
         let metadata = entry.metadata().await.ok();
 
         entries.push(FileEntry {
@@ -161,7 +150,6 @@ async fn list_dir(
         });
     }
 
-    // Directories first, then case-insensitive name.
     entries.sort_by(|a, b| {
         b.is_dir
             .cmp(&a.is_dir)
@@ -376,7 +364,6 @@ async fn rename(
     let source = source_parent.join(&source_name);
     let destination = dest_parent.join(&dest_name);
 
-    // lstat: a symlink is renamed itself, never its target.
     fs::symlink_metadata(&source)
         .await
         .map_err(|err| io_error(err, &source))?;
@@ -436,8 +423,6 @@ fn content_type(path: &Path) -> &'static str {
     }
 }
 
-/// Build an RFC 6266 `Content-Disposition` header that supports non-ASCII
-/// names (common in Termux paths) by percent-encoding the UTF-8 filename.
 fn content_disposition(name: &str, inline: bool) -> String {
     let disposition = if inline { "inline" } else { "attachment" };
     let mut encoded = String::with_capacity(name.len());
