@@ -39,6 +39,7 @@ async fn root() -> Json<ServerInfo> {
             "POST /api/services",
             "POST /api/services/{name}/stop",
             "GET /api/services/{name}/logs?lines=200",
+            "GET /api/services/{name}/logs/stream (SSE)",
             "DELETE /api/services/{name}/logs",
             "DELETE /api/services/{name}",
         ],

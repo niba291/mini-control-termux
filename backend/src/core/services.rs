@@ -1,11 +1,12 @@
 use std::{collections::VecDeque, sync::Arc};
 
 use serde::Serialize;
-use tokio::sync::Mutex;
+use tokio::sync::{broadcast, Mutex};
 
 pub const MAX_LOG_LINES: usize = 500;
 pub const MAX_LOG_BYTES: usize = 64 * 1024;
 pub const MAX_LINE_BYTES: usize = 4096;
+pub const LOG_CHANNEL_CAPACITY: usize = 256;
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -16,20 +17,57 @@ pub enum LogStream {
 
 #[derive(Debug, Clone, Serialize)]
 pub struct LogLine {
+    pub seq: u64,
     pub stream: LogStream,
     pub line: String,
 }
 
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct LogBuffer {
     lines: VecDeque<LogLine>,
     bytes: usize,
+    next_seq: u64,
+    sender: Option<broadcast::Sender<LogLine>>,
+}
+
+impl Default for LogBuffer {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl LogBuffer {
+    pub fn new() -> Self {
+        let (sender, _receiver) = broadcast::channel(LOG_CHANNEL_CAPACITY);
+
+        Self {
+            lines: VecDeque::new(),
+            bytes: 0,
+            next_seq: 0,
+            sender: Some(sender),
+        }
+    }
+
+    pub fn subscribe(&self) -> Option<broadcast::Receiver<LogLine>> {
+        self.sender.as_ref().map(broadcast::Sender::subscribe)
+    }
+
+    pub fn close(&mut self) {
+        self.sender = None;
+    }
+
     pub fn push(&mut self, stream: LogStream, line: String) {
-        self.bytes += line.len();
-        self.lines.push_back(LogLine { stream, line });
+        let seq = self.next_seq;
+        self.next_seq += 1;
+
+        let entry = LogLine { seq, stream, line };
+        self.bytes += entry.line.len();
+
+        if let Some(sender) = &self.sender {
+            let _ = sender.send(entry.clone());
+        }
+
+        self.lines.push_back(entry);
 
         while self.lines.len() > MAX_LOG_LINES || self.bytes > MAX_LOG_BYTES {
             let Some(removed) = self.lines.pop_front() else {
@@ -123,5 +161,34 @@ mod tests {
 
         assert!(buffer.len() <= MAX_LOG_BYTES / MAX_LINE_BYTES);
         assert_eq!(buffer.tail(1).len(), 1);
+    }
+
+    #[test]
+    fn assigns_increasing_sequence_numbers() {
+        let buffer = buffer_with(3);
+        let lines = buffer.tail(3);
+
+        assert_eq!(
+            lines.iter().map(|line| line.seq).collect::<Vec<_>>(),
+            vec![0, 1, 2]
+        );
+    }
+
+    #[tokio::test]
+    async fn closing_ends_subscriptions() {
+        let mut buffer = LogBuffer::new();
+        let mut receiver = buffer.subscribe().expect("buffer should be open");
+
+        buffer.push(LogStream::Stdout, "hi".to_string());
+
+        let line = receiver.recv().await.expect("line should arrive");
+        assert_eq!(line.line, "hi");
+
+        buffer.close();
+        assert!(buffer.subscribe().is_none());
+        assert!(matches!(
+            receiver.recv().await,
+            Err(broadcast::error::RecvError::Closed)
+        ));
     }
 }

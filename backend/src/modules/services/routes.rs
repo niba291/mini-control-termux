@@ -1,4 +1,5 @@
 use std::{
+    convert::Infallible,
     path::{Path, PathBuf},
     process::Stdio,
     sync::Arc,
@@ -8,15 +9,17 @@ use std::{
 use axum::{
     extract::{rejection::JsonRejection, Path as AxumPath, Query, State},
     http::StatusCode,
+    response::sse::{Event, KeepAlive, Sse},
     routing::{delete, get, post},
     Json, Router,
 };
+use futures_util::{stream, Stream, StreamExt};
 use serde::{Deserialize, Serialize};
 use tokio::{
     fs,
     io::{AsyncRead, AsyncReadExt, BufReader},
     process::Command,
-    sync::Mutex,
+    sync::{broadcast, Mutex},
 };
 
 use crate::{
@@ -124,7 +127,6 @@ async fn start_service(
     services.insert(name.to_string(), record.clone());
     drop(services);
 
-    // Capture both streams into the shared, bounded log buffer.
     let logs = record.logs.clone();
     if let Some(stdout) = stdout {
         tokio::spawn(capture(stdout, logs.clone(), LogStream::Stdout));
@@ -145,10 +147,19 @@ async fn start_service(
             },
         };
 
-        let mut services = services.lock().await;
-        if let Some(record) = services.get_mut(&tracked_name) {
-            record.pid = None;
-            record.status = status;
+        let logs = {
+            let mut services = services.lock().await;
+            if let Some(record) = services.get_mut(&tracked_name) {
+                record.pid = None;
+                record.status = status;
+                Some(record.logs.clone())
+            } else {
+                None
+            }
+        };
+
+        if let Some(logs) = logs {
+            logs.lock().await.close();
         }
     });
 
@@ -216,13 +227,16 @@ async fn delete_service(
         _ => {}
     }
 
-    services.remove(&name);
+    let removed = services.remove(&name);
+    drop(services);
+
+    if let Some(record) = removed {
+        record.logs.lock().await.close();
+    }
 
     Ok(Json(DeleteResponse { name }))
 }
 
-/// Read a service stream line by line, truncating overly long lines, and push
-/// the result into the shared log buffer.
 async fn capture<R>(reader: R, logs: Arc<Mutex<LogBuffer>>, stream: LogStream)
 where
     R: AsyncRead + Unpin,
@@ -338,6 +352,69 @@ async fn clear_logs(
     }))
 }
 
+fn log_event(line: &LogLine) -> Event {
+    let data = serde_json::to_string(line).unwrap_or_else(|_| "{}".to_string());
+    Event::default().event("log").data(data)
+}
+
+async fn stream_logs(
+    State(state): State<AppState>,
+    AxumPath(name): AxumPath<String>,
+    Query(query): Query<LogsQuery>,
+) -> Result<Sse<impl Stream<Item = Result<Event, Infallible>>>, AppError> {
+    let requested = match query.lines.as_deref() {
+        None => 50,
+        Some(value) => value
+            .parse::<usize>()
+            .map_err(|_| AppError::BadRequest(format!("invalid `lines` value: {value}")))?,
+    };
+    let requested = requested.min(MAX_LOG_LINES);
+
+    let record = {
+        let services = state.services().lock().await;
+        services
+            .get(&name)
+            .cloned()
+            .ok_or_else(|| AppError::NotFound(format!("service not found: {name}")))?
+    };
+
+    let logs = record.logs.lock().await;
+    let receiver = logs.subscribe();
+    let history = logs.tail(requested);
+    drop(logs);
+
+    let last_seq = history.last().map(|line| line.seq);
+
+    let history_stream = stream::iter(
+        history
+            .into_iter()
+            .map(|line| Ok::<_, Infallible>(log_event(&line))),
+    );
+
+    let live_stream: stream::BoxStream<'static, Result<Event, Infallible>> = match receiver {
+        Some(receiver) => Box::pin(stream::unfold(
+            receiver,
+            move |mut receiver| async move {
+                loop {
+                    match receiver.recv().await {
+                        Ok(line) => {
+                            if last_seq.is_some_and(|last| line.seq <= last) {
+                                continue;
+                            }
+                            return Some((Ok(log_event(&line)), receiver));
+                        }
+                        Err(broadcast::error::RecvError::Lagged(_)) => continue,
+                        Err(broadcast::error::RecvError::Closed) => return None,
+                    }
+                }
+            },
+        )),
+        None => Box::pin(stream::empty()),
+    };
+
+    Ok(Sse::new(history_stream.chain(live_stream)).keep_alive(KeepAlive::default()))
+}
+
 async fn resolve_cwd(state: &AppState, cwd: Option<&str>) -> Result<PathBuf, AppError> {
     let root = state.root();
 
@@ -396,6 +473,7 @@ pub fn router() -> Router<AppState> {
         .route("/", get(list_services).post(start_service))
         .route("/{name}/stop", post(stop_service))
         .route("/{name}/logs", get(service_logs).delete(clear_logs))
+        .route("/{name}/logs/stream", get(stream_logs))
         .route("/{name}", delete(delete_service))
 }
 
