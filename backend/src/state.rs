@@ -22,12 +22,10 @@ impl AppState {
         }
     }
 
-    /// Canonical directory the file module is restricted to.
     pub fn root(&self) -> &Path {
         &self.root
     }
 
-    /// Services started through the API, keyed by name.
     pub fn services(&self) -> &Arc<Mutex<HashMap<String, ServiceRecord>>> {
         &self.services
     }
