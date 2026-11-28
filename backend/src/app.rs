@@ -34,6 +34,7 @@ async fn root() -> Json<ServerInfo> {
             "POST /api/files/rename?from=...&to=...",
             "DELETE /api/files?path=...[&recursive=true]",
             "/api/system/processes",
+            "/api/system/info",
         ],
     })
 }
