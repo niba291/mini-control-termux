@@ -16,6 +16,7 @@ use tokio_util::io::ReaderStream;
 use crate::{core::error::AppError, state::AppState};
 
 use super::{
+    mkdir,
     path::{entry_exists, io_error, resolve, resolve_parent},
     upload,
 };
@@ -249,35 +250,18 @@ struct MkdirResponse {
     path: String,
 }
 
-async fn mkdir(
+async fn make_dir(
     State(state): State<AppState>,
     Query(query): Query<PathQuery>,
 ) -> Result<(StatusCode, Json<MkdirResponse>), AppError> {
-    let root = state.root();
-    let path = query
-        .path
-        .as_deref()
-        .filter(|path| !path.is_empty())
-        .ok_or_else(|| AppError::BadRequest("missing `path` query parameter".to_string()))?;
+    let path = resolve_request_path(query.path.as_deref())?;
 
-    let (parent, name) = resolve_parent(root, path).await?;
-    let destination = parent.join(&name);
-
-    if entry_exists(&destination).await? {
-        return Err(AppError::Conflict(format!(
-            "path already exists: {}",
-            destination.display()
-        )));
-    }
-
-    fs::create_dir(&destination)
-        .await
-        .map_err(|err| io_error(err, &destination))?;
+    let outcome = mkdir::mkdir(state.root(), path).await?;
 
     Ok((
         StatusCode::CREATED,
         Json(MkdirResponse {
-            path: destination.to_string_lossy().into_owned(),
+            path: outcome.path,
         }),
     ))
 }
@@ -444,6 +428,6 @@ pub fn router() -> Router<AppState> {
     Router::new()
         .route("/", get(list_dir).delete(delete_entry))
         .route("/content", get(download).put(upload_file))
-        .route("/mkdir", post(mkdir))
+        .route("/mkdir", post(make_dir))
         .route("/rename", post(rename))
 }
