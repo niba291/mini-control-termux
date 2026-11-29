@@ -7,62 +7,18 @@ use axum::{
     Json, Router,
 };
 use futures_util::TryStreamExt;
-use serde::{Deserialize, Serialize};
 use tokio_util::io::ReaderStream;
 
 use crate::{core::error::AppError, state::AppState};
 
-use super::{delete, download, list, mkdir, rename, upload};
-
-#[derive(Deserialize)]
-struct PathQuery {
-    path: Option<String>,
-}
-
-#[derive(Deserialize)]
-struct RenameQuery {
-    from: Option<String>,
-    to: Option<String>,
-}
-
-#[derive(Deserialize)]
-struct DeleteQuery {
-    path: Option<String>,
-    recursive: Option<String>,
-}
-
-#[derive(Deserialize)]
-struct UploadQuery {
-    path: Option<String>,
-    overwrite: Option<String>,
-}
-
-#[derive(Serialize)]
-struct FileEntry {
-    name: String,
-    path: String,
-    is_dir: bool,
-    size: u64,
-    modified: Option<u64>,
-}
-
-#[derive(Serialize)]
-struct ListResponse {
-    path: String,
-    entries: Vec<FileEntry>,
-}
-
-impl From<list::DirEntry> for FileEntry {
-    fn from(entry: list::DirEntry) -> Self {
-        Self {
-            name: entry.name,
-            path: entry.path,
-            is_dir: entry.is_dir,
-            size: entry.size,
-            modified: entry.modified,
-        }
-    }
-}
+use super::{
+    delete,
+    dto::{
+        DeleteQuery, DeleteResponse, FileEntry, ListResponse, MkdirResponse, PathQuery,
+        RenameQuery, RenameResponse, UploadQuery, UploadResponse,
+    },
+    download, list, mkdir, rename, upload,
+};
 
 fn require_query<'a>(value: Option<&'a str>, name: &str) -> Result<&'a str, AppError> {
     value
@@ -117,13 +73,6 @@ async fn download_file(
     Ok(response)
 }
 
-#[derive(Serialize)]
-struct UploadResponse {
-    path: String,
-    size: u64,
-    overwritten: bool,
-}
-
 async fn upload_file(
     State(state): State<AppState>,
     Query(query): Query<UploadQuery>,
@@ -154,11 +103,6 @@ async fn upload_file(
     ))
 }
 
-#[derive(Serialize)]
-struct MkdirResponse {
-    path: String,
-}
-
 async fn make_dir(
     State(state): State<AppState>,
     Query(query): Query<PathQuery>,
@@ -175,12 +119,6 @@ async fn make_dir(
     ))
 }
 
-#[derive(Serialize)]
-struct RenameResponse {
-    from: String,
-    to: String,
-}
-
 async fn rename_entry(
     State(state): State<AppState>,
     Query(query): Query<RenameQuery>,
@@ -194,12 +132,6 @@ async fn rename_entry(
         from: outcome.from,
         to: outcome.to,
     }))
-}
-
-#[derive(Serialize)]
-struct DeleteResponse {
-    path: String,
-    recursive: bool,
 }
 
 async fn delete_entry(
