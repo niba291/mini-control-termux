@@ -1,7 +1,4 @@
-use std::{
-    path::{Path, PathBuf},
-    time::{SystemTime, UNIX_EPOCH},
-};
+use std::{path::Path, time::UNIX_EPOCH};
 
 use axum::{
     body::Body,
@@ -13,13 +10,15 @@ use axum::{
 };
 use futures_util::TryStreamExt;
 use serde::{Deserialize, Serialize};
-use tokio::{
-    fs::{self, File},
-    io::{AsyncWriteExt, copy},
-};
-use tokio_util::io::{ReaderStream, StreamReader};
+use tokio::fs::{self, File};
+use tokio_util::io::ReaderStream;
 
 use crate::{core::error::AppError, state::AppState};
+
+use super::{
+    path::{entry_exists, io_error, resolve, resolve_parent},
+    upload,
+};
 
 #[derive(Deserialize)]
 struct PathQuery {
@@ -59,45 +58,18 @@ struct ListResponse {
     entries: Vec<FileEntry>,
 }
 
-fn resolve(root: &Path, path: &str) -> PathBuf {
-    let path = Path::new(path);
-    if path.is_absolute() {
-        path.to_path_buf()
-    } else {
-        root.join(path)
-    }
+fn resolve_request_path(path: Option<&str>) -> Result<&str, AppError> {
+    path.filter(|path| !path.is_empty())
+        .ok_or_else(|| AppError::BadRequest("missing `path` query parameter".to_string()))
 }
 
-async fn resolve_parent(root: &Path, path: &str) -> Result<(PathBuf, String), AppError> {
-    let requested = resolve(root, path);
-    let name = requested
-        .file_name()
-        .map(|name| name.to_string_lossy().into_owned())
-        .filter(|name| !name.is_empty() && name != "." && name != "..")
-        .ok_or_else(|| AppError::BadRequest("path must include a file name".to_string()))?;
-
-    let parent = requested
-        .parent()
-        .ok_or_else(|| AppError::BadRequest("path must include a file name".to_string()))?;
-    let parent = fs::canonicalize(parent)
-        .await
-        .map_err(|err| io_error(err, parent))?;
-
-    if !parent.starts_with(root) {
-        return Err(AppError::Forbidden(format!(
-            "path outside the allowed root: {}",
-            requested.display()
-        )));
-    }
-
-    Ok((parent, name))
-}
-
-async fn entry_exists(path: &Path) -> Result<bool, AppError> {
-    match fs::symlink_metadata(path).await {
-        Ok(_) => Ok(true),
-        Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(false),
-        Err(err) => Err(io_error(err, path)),
+fn parse_bool(value: Option<&str>, name: &str) -> Result<bool, AppError> {
+    match value {
+        None | Some("false") => Ok(false),
+        Some("true") => Ok(true),
+        Some(other) => Err(AppError::BadRequest(format!(
+            "invalid `{name}` value: {other} (expected true or false)"
+        ))),
     }
 }
 
@@ -242,100 +214,32 @@ struct UploadResponse {
     overwritten: bool,
 }
 
-async fn upload(
+async fn upload_file(
     State(state): State<AppState>,
     Query(query): Query<UploadQuery>,
     body: Body,
 ) -> Result<(StatusCode, Json<UploadResponse>), AppError> {
-    let root = state.root();
-    let path = query
-        .path
-        .as_deref()
-        .filter(|path| !path.is_empty())
-        .ok_or_else(|| AppError::BadRequest("missing `path` query parameter".to_string()))?;
+    let path = resolve_request_path(query.path.as_deref())?;
+    let overwrite = parse_bool(query.overwrite.as_deref(), "overwrite")?;
 
-    let overwrite = match query.overwrite.as_deref() {
-        None | Some("false") => false,
-        Some("true") => true,
-        Some(other) => {
-            return Err(AppError::BadRequest(format!(
-                "invalid `overwrite` value: {other} (expected true or false)"
-            )))
-        }
-    };
-
-    let (parent, name) = resolve_parent(root, path).await?;
-    let destination = parent.join(&name);
-
-    let existing = match fs::symlink_metadata(&destination).await {
-        Ok(metadata) => Some(metadata),
-        Err(err) if err.kind() == std::io::ErrorKind::NotFound => None,
-        Err(err) => return Err(io_error(err, &destination)),
-    };
-
-    if let Some(metadata) = &existing {
-        if metadata.is_dir() {
-            return Err(AppError::Conflict(format!(
-                "path is a directory: {}",
-                destination.display()
-            )));
-        }
-        if !overwrite {
-            return Err(AppError::Conflict(format!(
-                "path already exists: {}",
-                destination.display()
-            )));
-        }
-    }
-
-    let overwritten = existing.is_some();
-
-    let stamp = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_nanos())
-        .unwrap_or(0);
-    let temp = parent.join(format!(".{name}.upload-{}-{stamp}", std::process::id()));
-
-    let result = async {
-        let mut file = File::create_new(&temp)
-            .await
-            .map_err(|err| io_error(err, &temp))?;
-
-        let mut reader =
-            StreamReader::new(body.into_data_stream().map_err(std::io::Error::other));
-        let size = copy(&mut reader, &mut file)
-            .await
-            .map_err(|err| io_error(err, &temp))?;
-
-        file.flush().await.map_err(|err| io_error(err, &temp))?;
-        drop(file);
-
-        fs::rename(&temp, &destination)
-            .await
-            .map_err(|err| io_error(err, &destination))?;
-
-        Ok::<u64, AppError>(size)
-    }
-    .await;
-
-    let size = match result {
-        Ok(size) => size,
-        Err(err) => {
-            let _ = fs::remove_file(&temp).await;
-            return Err(err);
-        }
-    };
+    let outcome = upload::upload(
+        state.root(),
+        path,
+        overwrite,
+        body.into_data_stream().map_err(std::io::Error::other),
+    )
+    .await?;
 
     Ok((
-        if overwritten {
+        if outcome.overwritten {
             StatusCode::OK
         } else {
             StatusCode::CREATED
         },
         Json(UploadResponse {
-            path: destination.to_string_lossy().into_owned(),
-            size,
-            overwritten,
+            path: outcome.path,
+            size: outcome.size,
+            overwritten: outcome.overwritten,
         }),
     ))
 }
@@ -536,34 +440,10 @@ fn content_disposition(name: &str, inline: bool) -> String {
     format!("{disposition}; filename*=UTF-8''{encoded}")
 }
 
-fn io_error(err: std::io::Error, path: &Path) -> AppError {
-    match err.kind() {
-        std::io::ErrorKind::NotFound => {
-            AppError::NotFound(format!("path not found: {}", path.display()))
-        }
-        std::io::ErrorKind::PermissionDenied => {
-            AppError::Forbidden(format!("permission denied: {}", path.display()))
-        }
-        std::io::ErrorKind::NotADirectory => {
-            AppError::BadRequest(format!("not a directory: {}", path.display()))
-        }
-        std::io::ErrorKind::AlreadyExists => {
-            AppError::Conflict(format!("path already exists: {}", path.display()))
-        }
-        std::io::ErrorKind::InvalidInput => {
-            AppError::BadRequest(format!("invalid path: {}", path.display()))
-        }
-        std::io::ErrorKind::DirectoryNotEmpty => {
-            AppError::Conflict(format!("directory not empty: {}", path.display()))
-        }
-        _ => AppError::Internal(format!("{}: {err}", path.display())),
-    }
-}
-
 pub fn router() -> Router<AppState> {
     Router::new()
         .route("/", get(list_dir).delete(delete_entry))
-        .route("/content", get(download).put(upload))
+        .route("/content", get(download).put(upload_file))
         .route("/mkdir", post(mkdir))
         .route("/rename", post(rename))
 }
