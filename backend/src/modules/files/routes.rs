@@ -1,5 +1,3 @@
-use std::{path::Path, time::UNIX_EPOCH};
-
 use axum::{
     body::Body,
     extract::{Query, State},
@@ -10,16 +8,11 @@ use axum::{
 };
 use futures_util::TryStreamExt;
 use serde::{Deserialize, Serialize};
-use tokio::fs::{self, File};
 use tokio_util::io::ReaderStream;
 
 use crate::{core::error::AppError, state::AppState};
 
-use super::{
-    delete, mkdir,
-    path::{io_error, resolve},
-    rename, upload,
-};
+use super::{delete, download, list, mkdir, rename, upload};
 
 #[derive(Deserialize)]
 struct PathQuery {
@@ -59,6 +52,18 @@ struct ListResponse {
     entries: Vec<FileEntry>,
 }
 
+impl From<list::DirEntry> for FileEntry {
+    fn from(entry: list::DirEntry) -> Self {
+        Self {
+            name: entry.name,
+            path: entry.path,
+            is_dir: entry.is_dir,
+            size: entry.size,
+            modified: entry.modified,
+        }
+    }
+}
+
 fn require_query<'a>(value: Option<&'a str>, name: &str) -> Result<&'a str, AppError> {
     value
         .filter(|value| !value.is_empty())
@@ -79,130 +84,33 @@ async fn list_dir(
     State(state): State<AppState>,
     Query(query): Query<PathQuery>,
 ) -> Result<Json<ListResponse>, AppError> {
-    let root = state.root();
-    let requested = match query.path.as_deref() {
-        Some(path) if !path.is_empty() => resolve(root, path),
-        _ => root.to_path_buf(),
-    };
-
-    let dir = fs::canonicalize(&requested)
-        .await
-        .map_err(|err| io_error(err, &requested))?;
-
-    if !dir.starts_with(root) {
-        return Err(AppError::Forbidden(format!(
-            "path outside the allowed root: {}",
-            requested.display()
-        )));
-    }
-
-    let metadata = fs::metadata(&dir)
-        .await
-        .map_err(|err| io_error(err, &dir))?;
-
-    if !metadata.is_dir() {
-        return Err(AppError::BadRequest(format!(
-            "not a directory: {}",
-            dir.display()
-        )));
-    }
-
-    let mut read_dir = fs::read_dir(&dir).await.map_err(|err| io_error(err, &dir))?;
-    let mut entries = Vec::new();
-
-    while let Some(entry) = read_dir
-        .next_entry()
-        .await
-        .map_err(|err| io_error(err, &dir))?
-    {
-        let path = entry.path();
-        let file_type = entry.file_type().await.map_err(|err| io_error(err, &path))?;
-        let metadata = entry.metadata().await.ok();
-
-        entries.push(FileEntry {
-            name: entry.file_name().to_string_lossy().into_owned(),
-            path: path.to_string_lossy().into_owned(),
-            is_dir: file_type.is_dir(),
-            size: if file_type.is_dir() {
-                0
-            } else {
-                metadata.as_ref().map_or(0, |m| m.len())
-            },
-            modified: metadata
-                .as_ref()
-                .and_then(|m| m.modified().ok())
-                .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
-                .map(|d| d.as_secs()),
-        });
-    }
-
-    entries.sort_by(|a, b| {
-        b.is_dir
-            .cmp(&a.is_dir)
-            .then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase()))
-    });
+    let outcome = list::list(state.root(), query.path.as_deref()).await?;
 
     Ok(Json(ListResponse {
-        path: dir.to_string_lossy().into_owned(),
-        entries,
+        path: outcome.path,
+        entries: outcome.entries.into_iter().map(FileEntry::from).collect(),
     }))
 }
 
-async fn download(
+async fn download_file(
     State(state): State<AppState>,
     Query(query): Query<PathQuery>,
 ) -> Result<Response, AppError> {
-    let root = state.root();
-    let path = query
-        .path
-        .as_deref()
-        .filter(|path| !path.is_empty())
-        .ok_or_else(|| AppError::BadRequest("missing `path` query parameter".to_string()))?;
+    let path = require_query(query.path.as_deref(), "path")?;
 
-    let requested = resolve(root, path);
-    let file_path = fs::canonicalize(&requested)
-        .await
-        .map_err(|err| io_error(err, &requested))?;
+    let outcome = download::open(state.root(), path).await?;
 
-    if !file_path.starts_with(root) {
-        return Err(AppError::Forbidden(format!(
-            "path outside the allowed root: {}",
-            requested.display()
-        )));
-    }
-
-    let metadata = fs::metadata(&file_path)
-        .await
-        .map_err(|err| io_error(err, &file_path))?;
-
-    if metadata.is_dir() {
-        return Err(AppError::BadRequest(format!(
-            "not a file: {}",
-            file_path.display()
-        )));
-    }
-
-    let file = File::open(&file_path)
-        .await
-        .map_err(|err| io_error(err, &file_path))?;
-
-    let content_type = content_type(&file_path);
-    let name = file_path
-        .file_name()
-        .map(|name| name.to_string_lossy().into_owned())
-        .unwrap_or_else(|| "download".to_string());
-
-    let mut response = Response::new(Body::from_stream(ReaderStream::new(file)));
+    let mut response = Response::new(Body::from_stream(ReaderStream::new(outcome.file)));
     let headers = response.headers_mut();
 
-    headers.insert(header::CONTENT_TYPE, HeaderValue::from_static(content_type));
-    if let Ok(value) = HeaderValue::from_str(&metadata.len().to_string()) {
+    headers.insert(
+        header::CONTENT_TYPE,
+        HeaderValue::from_static(outcome.content_type),
+    );
+    if let Ok(value) = HeaderValue::from_str(&outcome.size.to_string()) {
         headers.insert(header::CONTENT_LENGTH, value);
     }
-    if let Ok(value) = HeaderValue::from_str(&content_disposition(
-        &name,
-        content_type != "application/octet-stream",
-    )) {
+    if let Ok(value) = HeaderValue::from_str(&outcome.content_disposition) {
         headers.insert(header::CONTENT_DISPOSITION, value);
     }
 
@@ -309,63 +217,10 @@ async fn delete_entry(
     }))
 }
 
-fn content_type(path: &Path) -> &'static str {
-    let extension = path
-        .extension()
-        .and_then(|ext| ext.to_str())
-        .map(|ext| ext.to_ascii_lowercase());
-
-    match extension.as_deref() {
-        Some("html" | "htm") => "text/html; charset=utf-8",
-        Some("css") => "text/css; charset=utf-8",
-        Some("js" | "mjs") => "text/javascript; charset=utf-8",
-        Some("json") => "application/json",
-        Some("xml") => "application/xml",
-        Some("txt" | "log" | "md" | "csv" | "yaml" | "yml" | "toml" | "ini" | "rs" | "py") => {
-            "text/plain; charset=utf-8"
-        }
-        Some("png") => "image/png",
-        Some("jpg" | "jpeg") => "image/jpeg",
-        Some("gif") => "image/gif",
-        Some("webp") => "image/webp",
-        Some("svg") => "image/svg+xml",
-        Some("ico") => "image/x-icon",
-        Some("pdf") => "application/pdf",
-        Some("mp3") => "audio/mpeg",
-        Some("wav") => "audio/wav",
-        Some("ogg") => "audio/ogg",
-        Some("m4a") => "audio/mp4",
-        Some("mp4") => "video/mp4",
-        Some("webm") => "video/webm",
-        Some("mkv") => "video/x-matroska",
-        Some("zip") => "application/zip",
-        Some("gz") => "application/gzip",
-        Some("tar") => "application/x-tar",
-        Some("7z") => "application/x-7z-compressed",
-        Some("apk") => "application/vnd.android.package-archive",
-        _ => "application/octet-stream",
-    }
-}
-
-fn content_disposition(name: &str, inline: bool) -> String {
-    let disposition = if inline { "inline" } else { "attachment" };
-    let mut encoded = String::with_capacity(name.len());
-
-    for byte in name.bytes() {
-        if byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'-' | b'_' | b'~') {
-            encoded.push(byte as char);
-        } else {
-            encoded.push_str(&format!("%{byte:02X}"));
-        }
-    }
-
-    format!("{disposition}; filename*=UTF-8''{encoded}")
-}
-
 pub fn router() -> Router<AppState> {
     Router::new()
         .route("/", get(list_dir).delete(delete_entry))
-        .route("/content", get(download).put(upload_file))
+        .route("/content", get(download_file).put(upload_file))
         .route("/mkdir", post(make_dir))
         .route("/rename", post(rename_entry))
 }
