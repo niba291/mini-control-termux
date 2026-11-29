@@ -16,9 +16,9 @@ use tokio_util::io::ReaderStream;
 use crate::{core::error::AppError, state::AppState};
 
 use super::{
-    mkdir,
-    path::{entry_exists, io_error, resolve, resolve_parent},
-    upload,
+    delete, mkdir,
+    path::{io_error, resolve},
+    rename, upload,
 };
 
 #[derive(Deserialize)]
@@ -59,9 +59,10 @@ struct ListResponse {
     entries: Vec<FileEntry>,
 }
 
-fn resolve_request_path(path: Option<&str>) -> Result<&str, AppError> {
-    path.filter(|path| !path.is_empty())
-        .ok_or_else(|| AppError::BadRequest("missing `path` query parameter".to_string()))
+fn require_query<'a>(value: Option<&'a str>, name: &str) -> Result<&'a str, AppError> {
+    value
+        .filter(|value| !value.is_empty())
+        .ok_or_else(|| AppError::BadRequest(format!("missing `{name}` query parameter")))
 }
 
 fn parse_bool(value: Option<&str>, name: &str) -> Result<bool, AppError> {
@@ -220,7 +221,7 @@ async fn upload_file(
     Query(query): Query<UploadQuery>,
     body: Body,
 ) -> Result<(StatusCode, Json<UploadResponse>), AppError> {
-    let path = resolve_request_path(query.path.as_deref())?;
+    let path = require_query(query.path.as_deref(), "path")?;
     let overwrite = parse_bool(query.overwrite.as_deref(), "overwrite")?;
 
     let outcome = upload::upload(
@@ -254,7 +255,7 @@ async fn make_dir(
     State(state): State<AppState>,
     Query(query): Query<PathQuery>,
 ) -> Result<(StatusCode, Json<MkdirResponse>), AppError> {
-    let path = resolve_request_path(query.path.as_deref())?;
+    let path = require_query(query.path.as_deref(), "path")?;
 
     let outcome = mkdir::mkdir(state.root(), path).await?;
 
@@ -272,46 +273,18 @@ struct RenameResponse {
     to: String,
 }
 
-async fn rename(
+async fn rename_entry(
     State(state): State<AppState>,
     Query(query): Query<RenameQuery>,
 ) -> Result<Json<RenameResponse>, AppError> {
-    let root = state.root();
-    let from = query
-        .from
-        .as_deref()
-        .filter(|path| !path.is_empty())
-        .ok_or_else(|| AppError::BadRequest("missing `from` query parameter".to_string()))?;
-    let to = query
-        .to
-        .as_deref()
-        .filter(|path| !path.is_empty())
-        .ok_or_else(|| AppError::BadRequest("missing `to` query parameter".to_string()))?;
+    let from = require_query(query.from.as_deref(), "from")?;
+    let to = require_query(query.to.as_deref(), "to")?;
 
-    let (source_parent, source_name) = resolve_parent(root, from).await?;
-    let (dest_parent, dest_name) = resolve_parent(root, to).await?;
-
-    let source = source_parent.join(&source_name);
-    let destination = dest_parent.join(&dest_name);
-
-    fs::symlink_metadata(&source)
-        .await
-        .map_err(|err| io_error(err, &source))?;
-
-    if entry_exists(&destination).await? {
-        return Err(AppError::Conflict(format!(
-            "path already exists: {}",
-            destination.display()
-        )));
-    }
-
-    fs::rename(&source, &destination)
-        .await
-        .map_err(|err| io_error(err, &source))?;
+    let outcome = rename::rename(state.root(), from, to).await?;
 
     Ok(Json(RenameResponse {
-        from: source.to_string_lossy().into_owned(),
-        to: destination.to_string_lossy().into_owned(),
+        from: outcome.from,
+        to: outcome.to,
     }))
 }
 
@@ -325,49 +298,14 @@ async fn delete_entry(
     State(state): State<AppState>,
     Query(query): Query<DeleteQuery>,
 ) -> Result<Json<DeleteResponse>, AppError> {
-    let root = state.root();
-    let path = query
-        .path
-        .as_deref()
-        .filter(|path| !path.is_empty())
-        .ok_or_else(|| AppError::BadRequest("missing `path` query parameter".to_string()))?;
+    let path = require_query(query.path.as_deref(), "path")?;
+    let recursive = parse_bool(query.recursive.as_deref(), "recursive")?;
 
-    let recursive = match query.recursive.as_deref() {
-        None | Some("false") => false,
-        Some("true") => true,
-        Some(other) => {
-            return Err(AppError::BadRequest(format!(
-                "invalid `recursive` value: {other} (expected true or false)"
-            )))
-        }
-    };
-
-    let (parent, name) = resolve_parent(root, path).await?;
-    let target = parent.join(&name);
-
-    let metadata = fs::symlink_metadata(&target)
-        .await
-        .map_err(|err| io_error(err, &target))?;
-
-    if metadata.is_dir() {
-        if recursive {
-            fs::remove_dir_all(&target)
-                .await
-                .map_err(|err| io_error(err, &target))?;
-        } else {
-            fs::remove_dir(&target)
-                .await
-                .map_err(|err| io_error(err, &target))?;
-        }
-    } else {
-        fs::remove_file(&target)
-            .await
-            .map_err(|err| io_error(err, &target))?;
-    }
+    let outcome = delete::delete(state.root(), path, recursive).await?;
 
     Ok(Json(DeleteResponse {
-        path: target.to_string_lossy().into_owned(),
-        recursive,
+        path: outcome.path,
+        recursive: outcome.recursive,
     }))
 }
 
@@ -429,5 +367,5 @@ pub fn router() -> Router<AppState> {
         .route("/", get(list_dir).delete(delete_entry))
         .route("/content", get(download).put(upload_file))
         .route("/mkdir", post(make_dir))
-        .route("/rename", post(rename))
+        .route("/rename", post(rename_entry))
 }
