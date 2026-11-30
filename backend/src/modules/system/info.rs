@@ -1,0 +1,91 @@
+use std::fs;
+
+use super::parsers::{MemoryStats, parse_loadavg, parse_meminfo, parse_temperature, parse_uptime};
+
+#[derive(Debug)]
+pub(super) struct BatteryStats {
+    pub capacity_percent: u8,
+    pub status: Option<String>,
+}
+
+#[derive(Debug)]
+pub(super) struct SystemSnapshot {
+    pub hostname: String,
+    pub os: &'static str,
+    pub arch: &'static str,
+    pub kernel: String,
+    pub cpu_count: usize,
+    pub uptime_seconds: Option<u64>,
+    pub load_average: Option<[f64; 3]>,
+    pub memory: Option<MemoryStats>,
+    pub battery: Option<BatteryStats>,
+    pub temperature_celsius: Option<f64>,
+}
+
+pub(super) fn collect() -> SystemSnapshot {
+    SystemSnapshot {
+        hostname: read_trim("/proc/sys/kernel/hostname").unwrap_or_else(|| "unknown".to_string()),
+        os: std::env::consts::OS,
+        arch: std::env::consts::ARCH,
+        kernel: read_trim("/proc/sys/kernel/osrelease").unwrap_or_else(|| "unknown".to_string()),
+        cpu_count: std::thread::available_parallelism()
+            .map(|count| count.get())
+            .unwrap_or(0),
+        uptime_seconds: read_trim("/proc/uptime").and_then(|text| parse_uptime(&text)),
+        load_average: read_trim("/proc/loadavg").and_then(|text| parse_loadavg(&text)),
+        memory: read_trim("/proc/meminfo").and_then(|text| parse_meminfo(&text)),
+        battery: read_battery(),
+        temperature_celsius: read_temperature(),
+    }
+}
+
+fn read_trim(path: &str) -> Option<String> {
+    fs::read_to_string(path)
+        .ok()
+        .map(|text| text.trim().to_string())
+}
+
+fn read_battery() -> Option<BatteryStats> {
+    let entries = fs::read_dir("/sys/class/power_supply").ok()?;
+
+    for entry in entries.flatten() {
+        let dir = entry.path();
+
+        let Ok(kind) = fs::read_to_string(dir.join("type")) else {
+            continue;
+        };
+        if kind.trim() != "Battery" {
+            continue;
+        }
+
+        let Ok(capacity) = fs::read_to_string(dir.join("capacity")) else {
+            continue;
+        };
+        let Ok(capacity_percent) = capacity.trim().parse::<u8>() else {
+            continue;
+        };
+
+        let status = fs::read_to_string(dir.join("status"))
+            .ok()
+            .map(|status| status.trim().to_string());
+
+        return Some(BatteryStats {
+            capacity_percent,
+            status,
+        });
+    }
+
+    None
+}
+
+fn read_temperature() -> Option<f64> {
+    const PATHS: [&str; 3] = [
+        "/sys/class/thermal/thermal_zone0/temp",
+        "/sys/class/thermal/thermal_zone1/temp",
+        "/sys/class/hwmon/hwmon0/temp1_input",
+    ];
+
+    PATHS
+        .iter()
+        .find_map(|path| read_trim(path).and_then(|text| parse_temperature(&text)))
+}
