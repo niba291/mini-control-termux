@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   getServiceLogs,
   listServices,
@@ -16,6 +17,14 @@ import {
   PATH_COMMANDS,
   QUICK_COMMAND_GROUPS,
 } from "@/utils/commands";
+import {
+  createSavedCommand,
+  getSavedCommandVariables,
+  readSavedCommands,
+  resolveSavedCommand,
+  SavedCommand,
+  writeSavedCommands,
+} from "@/utils/saved-commands";
 
 interface TerminalProps {
   cwd?: string;
@@ -44,6 +53,7 @@ interface Suggestion {
   label: string;
   hint: string;
   icon: string;
+  savedCommandId?: string;
 }
 
 interface DirEntry {
@@ -103,6 +113,10 @@ function resolveDir(current: string | undefined, target: string) {
   return normalizePath(current ? `${current}/${target}` : target);
 }
 
+function savedCommandText(item: SavedCommand) {
+  return [item.command, item.arguments].filter(Boolean).join(" ");
+}
+
 export default function Terminal({ cwd }: TerminalProps) {
   const [commands, setCommands] = useState<CommandEntry[]>([]);
   const [input, setInput] = useState("");
@@ -118,6 +132,24 @@ export default function Terminal({ cwd }: TerminalProps) {
   const [suggestIndex, setSuggestIndex] = useState(0);
   const [dirEntries, setDirEntries] = useState<DirEntry[]>([]);
   const [sessionCwd, setSessionCwd] = useState<string | undefined>(cwd);
+  const [savedCommands, setSavedCommands] = useState<SavedCommand[]>([]);
+  const [panelTab, setPanelTab] = useState<"quick" | "saved">("quick");
+  const [savedSearch, setSavedSearch] = useState("");
+  const [saving, setSaving] = useState<{
+    id?: string;
+    name: string;
+    command: string;
+    arguments: string;
+    description: string;
+  } | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [deleteId, setDeleteId] = useState<string | null>(null);
+  const [parameterizing, setParameterizing] = useState<{
+    item: SavedCommand;
+    action: "run" | "input";
+    values: Record<string, string>;
+    variables: string[];
+  } | null>(null);
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -137,6 +169,7 @@ export default function Terminal({ cwd }: TerminalProps) {
 
   useEffect(() => {
     setHistory(readHistory());
+    setSavedCommands(readSavedCommands());
     inputRef.current?.focus();
   }, []);
 
@@ -224,6 +257,17 @@ export default function Terminal({ cwd }: TerminalProps) {
           icon: item.icon,
         }));
 
+      const savedMatches = savedCommands
+        .filter((item) => item.name.toLowerCase().startsWith(needle))
+        .map<Suggestion>((item) => ({
+          id: `saved-${item.id}`,
+          value: item.name,
+          label: item.name,
+          hint: "comando guardado",
+          icon: "★",
+          savedCommandId: item.id,
+        }));
+
       const historyMatches = history
         .filter(
           (line) =>
@@ -240,7 +284,7 @@ export default function Terminal({ cwd }: TerminalProps) {
           icon: "🕘",
         }));
 
-      return [...commandMatches, ...historyMatches].slice(0, 8);
+      return [...savedMatches, ...commandMatches, ...historyMatches].slice(0, 8);
     }
 
     if (!PATH_COMMANDS.has(command)) return [];
@@ -267,18 +311,39 @@ export default function Terminal({ cwd }: TerminalProps) {
           icon: entry.isDir ? "📁" : "📄",
         };
       });
-  }, [input, history, dirEntries, activeService]);
+  }, [input, history, dirEntries, activeService, savedCommands]);
 
   const suggestionsVisible =
     showSuggestions && suggestions.length > 0 && !activeService;
 
   const acceptSuggestion = (suggestion: Suggestion) => {
+    if (suggestion.savedCommandId) {
+      const item = savedCommands.find(
+        (saved) => saved.id === suggestion.savedCommandId
+      );
+      if (item) {
+        handleUseSaved(item);
+        return;
+      }
+    }
     setInput(suggestion.value);
     setShowSuggestions(false);
     setSuggestIndex(0);
     historyIndexRef.current = -1;
     inputRef.current?.focus();
   };
+
+  const filteredSaved = useMemo(() => {
+    const query = savedSearch.trim().toLowerCase();
+    if (!query) return savedCommands;
+    return savedCommands.filter(
+      (item) =>
+        item.name.toLowerCase().includes(query) ||
+        item.command.toLowerCase().includes(query) ||
+        item.arguments.toLowerCase().includes(query) ||
+        item.description.toLowerCase().includes(query)
+    );
+  }, [savedCommands, savedSearch]);
 
   const scrollToBottom = useCallback(() => {
     const el = scrollRef.current;
@@ -611,6 +676,167 @@ export default function Terminal({ cwd }: TerminalProps) {
     inputRef.current?.focus();
   };
 
+  const persistSaved = (items: SavedCommand[]) => {
+    setSavedCommands(items);
+    writeSavedCommands(items);
+  };
+
+  const openSaveDialog = (command = "", existing?: SavedCommand) => {
+    setSaveError(null);
+    setSaving(
+      existing
+        ? {
+            id: existing.id,
+            name: existing.name,
+            command: existing.command,
+            arguments: existing.arguments,
+            description: existing.description,
+          }
+        : {
+            name: "",
+            command: command.trim(),
+            arguments: "",
+            description: "",
+          }
+    );
+  };
+
+  const closeSaveDialog = () => {
+    setSaving(null);
+    setSaveError(null);
+  };
+
+  const handleSaveSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!saving) return;
+
+    const name = saving.name.trim();
+    const command = saving.command.trim();
+
+    if (!name) {
+      setSaveError("El nombre no puede estar vacío");
+      return;
+    }
+    if (!command) {
+      setSaveError("El comando no puede estar vacío");
+      return;
+    }
+
+    const duplicate = savedCommands.some(
+      (item) =>
+        item.id !== saving.id &&
+        item.name.toLowerCase() === name.toLowerCase()
+    );
+    if (duplicate) {
+      setSaveError("Ya existe un comando guardado con ese nombre");
+      return;
+    }
+
+    let next: SavedCommand[];
+    if (saving.id) {
+      next = savedCommands.map((item) =>
+        item.id === saving.id
+          ? {
+              ...item,
+              name,
+              command,
+              arguments: saving.arguments.trim(),
+              description: saving.description.trim(),
+              updatedAt: Date.now(),
+            }
+          : item
+      );
+    } else {
+      next = [
+        createSavedCommand({
+          name,
+          command,
+          arguments: saving.arguments,
+          description: saving.description,
+        }),
+        ...savedCommands,
+      ];
+    }
+
+    persistSaved(next);
+    setSaving(null);
+    setSaveError(null);
+    setPanelTab("saved");
+    setQuickOpen(true);
+  };
+
+  const handleDeleteSaved = (id: string) => {
+    persistSaved(savedCommands.filter((item) => item.id !== id));
+    setDeleteId(null);
+  };
+
+  const handleRunSaved = async (item: SavedCommand) => {
+    if (activeService) {
+      setError(
+        "Hay un comando en ejecución. Espera a que termine o pulsa Ctrl+C."
+      );
+      return;
+    }
+    requestSavedCommand(item, "run");
+  };
+
+  const handleUseSaved = (item: SavedCommand) => {
+    requestSavedCommand(item, "input");
+  };
+
+  const requestSavedCommand = (
+    item: SavedCommand,
+    action: "run" | "input"
+  ) => {
+    const variables = getSavedCommandVariables(item);
+    if (variables.length > 0) {
+      setParameterizing({
+        item,
+        action,
+        variables,
+        values: Object.fromEntries(variables.map((name) => [name, ""])),
+      });
+      setDeleteId(null);
+      return;
+    }
+    finishSavedCommand(item, action, {});
+  };
+
+  const finishSavedCommand = (
+    item: SavedCommand,
+    action: "run" | "input",
+    values: Record<string, string>
+  ) => {
+    const command = resolveSavedCommand(item, values);
+    if (action === "run") {
+      setParameterizing(null);
+      setQuickOpen(false);
+      setDeleteId(null);
+      void runCommand(command);
+      return;
+    }
+
+    const value = command.includes("\n")
+      ? command.replace(/\n+/g, " ; ")
+      : command;
+    setInput(value);
+    setParameterizing(null);
+    setQuickOpen(false);
+    setShowSuggestions(false);
+    historyIndexRef.current = -1;
+    inputRef.current?.focus();
+  };
+
+  const handleParameterSubmit = (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!parameterizing) return;
+    finishSavedCommand(
+      parameterizing.item,
+      parameterizing.action,
+      parameterizing.values
+    );
+  };
+
   const handleKeyDown = async (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (suggestionsVisible) {
       if (e.key === "ArrowDown") {
@@ -640,6 +866,12 @@ export default function Terminal({ cwd }: TerminalProps) {
     if (e.key === "Escape" && quickOpen) {
       e.preventDefault();
       setQuickOpen(false);
+      return;
+    }
+
+    if (e.ctrlKey && e.key.toLowerCase() === "s") {
+      e.preventDefault();
+      openSaveDialog(input);
       return;
     }
 
@@ -703,7 +935,13 @@ export default function Terminal({ cwd }: TerminalProps) {
       onClick={(e) => {
         if (!window.getSelection()?.toString()) {
           const target = e.target as HTMLElement;
-          if (target.closest("button")) return;
+          if (
+            target.closest(
+              "button, input, textarea, select, [contenteditable='true'], [role='dialog']"
+            )
+          ) {
+            return;
+          }
           inputRef.current?.focus();
         }
       }}
@@ -773,50 +1011,186 @@ export default function Terminal({ cwd }: TerminalProps) {
             onClick={() => setQuickOpen(false)}
           />
           <div className="absolute inset-x-2 top-11 z-30 max-h-[72%] overflow-y-auto rounded-lg border border-zinc-700 bg-zinc-900 shadow-2xl">
-            <div className="sticky top-0 flex items-center justify-between px-3 py-2 bg-zinc-900 border-b border-zinc-800">
-              <span className="text-xs font-medium text-zinc-200">
-                Comandos rápidos
-              </span>
-              <button
-                onClick={() => setQuickOpen(false)}
-                className="text-[11px] text-zinc-500 hover:text-zinc-200"
-              >
-                cerrar
-              </button>
-            </div>
-            {QUICK_COMMAND_GROUPS.map((group) => (
-              <div key={group.title} className="px-2 py-2">
-                <p className="px-1 pb-1 text-[10px] font-semibold uppercase tracking-wide text-zinc-500">
-                  {group.title}
-                </p>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1">
-                  {group.commands.map((item) => (
-                    <button
-                      key={item.command}
-                      onClick={() => {
-                        setInput(item.command);
-                        setQuickOpen(false);
-                        setShowSuggestions(false);
-                        inputRef.current?.focus();
-                      }}
-                      className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-left hover:bg-zinc-800 transition-colors"
-                    >
-                      <span className="text-sm leading-none shrink-0">
-                        {item.icon}
-                      </span>
-                      <span className="min-w-0">
-                        <span className="block text-xs text-zinc-200 truncate">
-                          {item.label}
-                        </span>
-                        <span className="block text-[10px] font-mono text-zinc-500 truncate">
-                          {item.command}
-                        </span>
-                      </span>
-                    </button>
-                  ))}
+            <div className="sticky top-0 z-10 bg-zinc-900 border-b border-zinc-800">
+              <div className="flex items-center justify-between gap-2 px-3 py-2">
+                <div className="flex items-center gap-1">
+                  <button
+                    onClick={() => setPanelTab("quick")}
+                    className={`px-2 py-1 rounded-md text-[11px] transition-colors ${
+                      panelTab === "quick"
+                        ? "bg-zinc-800 text-zinc-100"
+                        : "text-zinc-500 hover:text-zinc-300"
+                    }`}
+                  >
+                    ⚡ Rápidos
+                  </button>
+                  <button
+                    onClick={() => {
+                      setPanelTab("saved");
+                      setDeleteId(null);
+                    }}
+                    className={`px-2 py-1 rounded-md text-[11px] transition-colors ${
+                      panelTab === "saved"
+                        ? "bg-zinc-800 text-zinc-100"
+                        : "text-zinc-500 hover:text-zinc-300"
+                    }`}
+                  >
+                    ★ Guardados ({savedCommands.length})
+                  </button>
                 </div>
+                <button
+                  onClick={() => setQuickOpen(false)}
+                  className="text-[11px] text-zinc-500 hover:text-zinc-200"
+                >
+                  cerrar
+                </button>
               </div>
-            ))}
+              {panelTab === "saved" && (
+                <div className="flex items-center gap-2 px-3 pb-2">
+                  <input
+                    value={savedSearch}
+                    onChange={(e) => setSavedSearch(e.target.value)}
+                    placeholder="Buscar guardados…"
+                    className="flex-1 min-w-0 rounded-md bg-zinc-800 border border-zinc-700 px-2 py-1 text-[11px] text-zinc-200 placeholder-zinc-600 outline-none focus:border-blue-500"
+                  />
+                  <button
+                    onClick={() => openSaveDialog(input)}
+                    className="shrink-0 rounded-md bg-blue-600 hover:bg-blue-500 px-2 py-1 text-[11px] text-white"
+                  >
+                    ＋ Guardar
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {panelTab === "quick" ? (
+              QUICK_COMMAND_GROUPS.map((group) => (
+                <div key={group.title} className="px-2 py-2">
+                  <p className="px-1 pb-1 text-[10px] font-semibold uppercase tracking-wide text-zinc-500">
+                    {group.title}
+                  </p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-1">
+                    {group.commands.map((item) => (
+                      <button
+                        key={item.command}
+                        onClick={() => {
+                          setInput(item.command);
+                          setQuickOpen(false);
+                          setShowSuggestions(false);
+                          inputRef.current?.focus();
+                        }}
+                        className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-left hover:bg-zinc-800 transition-colors"
+                      >
+                        <span className="text-sm leading-none shrink-0">
+                          {item.icon}
+                        </span>
+                        <span className="min-w-0">
+                          <span className="block text-xs text-zinc-200 truncate">
+                            {item.label}
+                          </span>
+                          <span className="block text-[10px] font-mono text-zinc-500 truncate">
+                            {item.command}
+                          </span>
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ))
+            ) : (
+              <div className="px-2 py-2">
+                {savedCommands.length === 0 ? (
+                  <div className="px-2 py-6 text-center text-[11px] text-zinc-500">
+                    Aún no hay comandos guardados.
+                    <div className="mt-3">
+                      <button
+                        onClick={() => openSaveDialog(input)}
+                        className="rounded-full bg-blue-600 hover:bg-blue-500 px-3 py-1.5 text-[11px] text-white"
+                      >
+                        Guardar el comando actual
+                      </button>
+                    </div>
+                  </div>
+                ) : filteredSaved.length === 0 ? (
+                  <div className="px-2 py-6 text-center text-[11px] text-zinc-500">
+                    Sin resultados para &quot;{savedSearch}&quot;
+                  </div>
+                ) : (
+                  <div className="space-y-1">
+                    {filteredSaved.map((item) => (
+                      <div
+                        key={item.id}
+                        className="rounded-lg border border-zinc-800 bg-zinc-900/60 px-2.5 py-2"
+                      >
+                        <div className="flex items-start gap-2">
+                          <div className="min-w-0 flex-1">
+                            <p className="text-xs text-zinc-200 truncate">
+                              {item.name}
+                            </p>
+                            <p className="text-[10px] font-mono text-zinc-500 truncate">
+                              {savedCommandText(item)}
+                            </p>
+                            {item.description && (
+                              <p className="mt-0.5 text-[10px] text-zinc-500 truncate">
+                                {item.description}
+                              </p>
+                            )}
+                          </div>
+                          {deleteId === item.id ? (
+                            <div className="flex items-center gap-1 shrink-0">
+                              <button
+                                onClick={() => handleDeleteSaved(item.id)}
+                                className="px-1.5 py-1 rounded text-[10px] text-red-400 hover:bg-red-900/30"
+                              >
+                                Sí
+                              </button>
+                              <button
+                                onClick={() => setDeleteId(null)}
+                                className="px-1.5 py-1 rounded text-[10px] text-zinc-500 hover:bg-zinc-800"
+                              >
+                                No
+                              </button>
+                            </div>
+                          ) : (
+                            <div className="flex items-center gap-0.5 shrink-0">
+                              <button
+                                title="Ejecutar"
+                                onClick={() => handleRunSaved(item)}
+                                disabled={!!activeService}
+                                className="px-1.5 py-1 rounded text-[11px] text-green-400 hover:bg-zinc-800 disabled:opacity-40 disabled:cursor-not-allowed"
+                              >
+                                ▶
+                              </button>
+                              <button
+                                title="Usar en la entrada"
+                                onClick={() => handleUseSaved(item)}
+                                className="px-1.5 py-1 rounded text-[11px] text-zinc-400 hover:bg-zinc-800"
+                              >
+                                ↳
+                              </button>
+                              <button
+                                title="Editar"
+                                onClick={() => openSaveDialog(item.command, item)}
+                                className="px-1.5 py-1 rounded text-[11px] text-zinc-400 hover:bg-zinc-800"
+                              >
+                                ✏️
+                              </button>
+                              <button
+                                title="Eliminar"
+                                onClick={() => setDeleteId(item.id)}
+                                className="px-1.5 py-1 rounded text-[11px] text-zinc-400 hover:bg-zinc-800"
+                              >
+                                🗑️
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         </>
       )}
@@ -969,6 +1343,198 @@ export default function Terminal({ cwd }: TerminalProps) {
           spellCheck={false}
         />
       </div>
+
+      {saving && typeof document !== "undefined" &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
+            onMouseDown={(event) => {
+              if (event.target === event.currentTarget) closeSaveDialog();
+            }}
+          >
+            <form
+              onSubmit={handleSaveSubmit}
+              className="w-full max-w-md rounded-lg border border-zinc-700 bg-zinc-900 p-4 shadow-2xl"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="saved-command-title"
+            >
+              <div className="mb-4 flex items-center justify-between gap-3">
+                <h2 id="saved-command-title" className="text-sm font-medium text-zinc-100">
+                  {saving.id ? "Editar comando" : "Guardar comando"}
+                </h2>
+                <button
+                  type="button"
+                  onClick={closeSaveDialog}
+                  className="text-xs text-zinc-500 hover:text-zinc-200"
+                  aria-label="Cerrar"
+                >
+                  cerrar
+                </button>
+              </div>
+              <div className="space-y-3">
+                <label className="block text-[11px] text-zinc-400">
+                  Nombre
+                  <input
+                    autoFocus
+                    value={saving.name}
+                    onChange={(event) =>
+                      setSaving({ ...saving, name: event.target.value })
+                    }
+                    className="mt-1 w-full rounded-md border border-zinc-700 bg-zinc-800 px-2.5 py-2 text-xs text-zinc-100 outline-none focus:border-blue-500"
+                    placeholder="Ej. Copia de seguridad"
+                  />
+                </label>
+                <label className="block text-[11px] text-zinc-400">
+                  Comando o script
+                  <textarea
+                    value={saving.command}
+                    onChange={(event) =>
+                      setSaving({ ...saving, command: event.target.value })
+                    }
+                    rows={3}
+                    className="mt-1 w-full resize-y rounded-md border border-zinc-700 bg-zinc-800 px-2.5 py-2 font-mono text-xs text-zinc-100 outline-none focus:border-blue-500"
+                    placeholder="python"
+                  />
+                </label>
+                <label className="block text-[11px] text-zinc-400">
+                  Argumentos
+                  <input
+                    value={saving.arguments}
+                    onChange={(event) =>
+                      setSaving({ ...saving, arguments: event.target.value })
+                    }
+                    className="mt-1 w-full rounded-md border border-zinc-700 bg-zinc-800 px-2.5 py-2 font-mono text-xs text-zinc-100 outline-none focus:border-blue-500"
+                    placeholder="script.py --opcion valor"
+                  />
+                </label>
+                <p className="-mt-2 text-[10px] text-zinc-500">
+                  Usa {"{nombre}"} para pedir un valor al reutilizar, por ejemplo: {"{archivo}"} o {"{ruta}"}. No añadas comillas; se escapa como argumento.
+                </p>
+                <label className="block text-[11px] text-zinc-400">
+                  Descripción
+                  <input
+                    value={saving.description}
+                    onChange={(event) =>
+                      setSaving({ ...saving, description: event.target.value })
+                    }
+                    className="mt-1 w-full rounded-md border border-zinc-700 bg-zinc-800 px-2.5 py-2 text-xs text-zinc-100 outline-none focus:border-blue-500"
+                    placeholder="Opcional"
+                  />
+                </label>
+              </div>
+              {saveError && (
+                <p className="mt-3 text-[11px] text-red-400" role="alert">
+                  {saveError}
+                </p>
+              )}
+              <div className="mt-4 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={closeSaveDialog}
+                  className="rounded-md px-3 py-1.5 text-xs text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  className="rounded-md bg-blue-600 px-3 py-1.5 text-xs text-white hover:bg-blue-500"
+                >
+                  Guardar
+                </button>
+              </div>
+            </form>
+          </div>,
+          document.body
+        )}
+
+      {parameterizing && typeof document !== "undefined" &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 p-4"
+            onMouseDown={(event) => {
+              if (event.target === event.currentTarget) {
+                setParameterizing(null);
+              }
+            }}
+          >
+            <form
+              onSubmit={handleParameterSubmit}
+              className="w-full max-w-md rounded-lg border border-zinc-700 bg-zinc-900 p-4 shadow-2xl"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="saved-command-parameters-title"
+            >
+              <div className="mb-1 flex items-center justify-between gap-3">
+                <h2
+                  id="saved-command-parameters-title"
+                  className="text-sm font-medium text-zinc-100"
+                >
+                  {parameterizing.action === "run"
+                    ? "Completar comando"
+                    : "Completar para usar"}
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => setParameterizing(null)}
+                  className="text-xs text-zinc-500 hover:text-zinc-200"
+                  aria-label="Cerrar"
+                >
+                  cerrar
+                </button>
+              </div>
+              <p className="mb-3 text-[11px] text-zinc-500">
+                {parameterizing.item.name}
+              </p>
+              <div className="space-y-3">
+                {parameterizing.variables.map((name, index) => (
+                  <label
+                    key={name}
+                    className="block text-[11px] text-zinc-400"
+                  >
+                    {name}
+                    <input
+                      autoFocus={index === 0}
+                      required
+                      value={parameterizing.values[name]}
+                      onChange={(event) =>
+                        setParameterizing((current) =>
+                          current
+                            ? {
+                                ...current,
+                                values: {
+                                  ...current.values,
+                                  [name]: event.target.value,
+                                },
+                              }
+                            : current
+                        )
+                      }
+                      className="mt-1 w-full rounded-md border border-zinc-700 bg-zinc-800 px-2.5 py-2 text-xs text-zinc-100 outline-none focus:border-blue-500"
+                      placeholder={`Valor para ${name}`}
+                    />
+                  </label>
+                ))}
+              </div>
+              <div className="mt-4 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setParameterizing(null)}
+                  className="rounded-md px-3 py-1.5 text-xs text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  className="rounded-md bg-blue-600 px-3 py-1.5 text-xs text-white hover:bg-blue-500"
+                >
+                  {parameterizing.action === "run" ? "Ejecutar" : "Usar comando"}
+                </button>
+              </div>
+            </form>
+          </div>,
+          document.body
+        )}
     </div>
   );
 }
