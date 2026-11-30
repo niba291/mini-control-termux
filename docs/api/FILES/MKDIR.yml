@@ -1,0 +1,20 @@
+info:
+  name: MKDIR
+  type: http
+  seq: 5
+
+http:
+  method: POST
+  url: "{{HOST}}/api/files/mkdir?path=/data/data/com.termux/files/home/test_folder"
+  params:
+    - name: path
+      value: /data/data/com.termux/files/home/test_folder
+      type: query
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

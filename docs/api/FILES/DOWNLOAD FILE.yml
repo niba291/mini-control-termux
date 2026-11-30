@@ -1,0 +1,20 @@
+info:
+  name: DOWNLOAD FILE
+  type: http
+  seq: 2
+
+http:
+  method: GET
+  url: "{{HOST}}/api/files/content?path=/data/data/com.termux/files/home/test.txt"
+  params:
+    - name: path
+      value: /data/data/com.termux/files/home/test.txt
+      type: query
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

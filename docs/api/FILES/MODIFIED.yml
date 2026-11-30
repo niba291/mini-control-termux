@@ -1,0 +1,26 @@
+info:
+  name: MODIFIED
+  type: http
+  seq: 5
+
+http:
+  method: PUT
+  url: "{{HOST}}/api/files/content?path=/data/data/com.termux/files/home/test2.txt&overwrite=true"
+  params:
+    - name: path
+      value: /data/data/com.termux/files/home/test2.txt
+      type: query
+    - name: overwrite
+      value: "true"
+      type: query
+  body:
+    type: text
+    data: test 2 overwriter
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

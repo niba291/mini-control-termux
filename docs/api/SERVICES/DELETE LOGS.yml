@@ -1,0 +1,15 @@
+info:
+  name: DELETE LOGS
+  type: http
+
+http:
+  method: DELETE
+  url: "{{HOST}}/api/services/{name}/logs"
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

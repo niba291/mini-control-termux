@@ -1,0 +1,23 @@
+info:
+  name: UPLOAD
+  type: http
+  seq: 6
+
+http:
+  method: PUT
+  url: "{{HOST}}/api/files/content?path=/data/data/com.termux/files/home/test2.txt"
+  params:
+    - name: path
+      value: /data/data/com.termux/files/home/test2.txt
+      type: query
+  body:
+    type: text
+    data: test
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

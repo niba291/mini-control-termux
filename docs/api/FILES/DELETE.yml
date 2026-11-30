@@ -1,0 +1,19 @@
+info:
+  name: DELETE
+  type: http
+
+http:
+  method: DELETE
+  url: "{{HOST}}/api/files?path=/data/data/com.termux/files/home/test2.txt"
+  params:
+    - name: path
+      value: /data/data/com.termux/files/home/test2.txt
+      type: query
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

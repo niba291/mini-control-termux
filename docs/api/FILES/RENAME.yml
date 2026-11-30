@@ -1,0 +1,23 @@
+info:
+  name: RENAME
+  type: http
+  seq: 2
+
+http:
+  method: POST
+  url: "{{HOST}}/api/files/rename?from=/data/data/com.termux/files/home/test_folder&to=/data/data/com.termux/files/home/test_folder_2"
+  params:
+    - name: from
+      value: /data/data/com.termux/files/home/test_folder
+      type: query
+    - name: to
+      value: /data/data/com.termux/files/home/test_folder_2
+      type: query
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
