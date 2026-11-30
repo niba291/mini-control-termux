@@ -106,3 +106,44 @@ export async function uploadFile(path: string, file: File): Promise<void> {
     throw new Error(`Error de API ${res.status}: ${text || res.statusText}`);
   }
 }
+
+/** Renombra un archivo o carpeta en el servidor remoto. */
+export async function renameFile(
+  from: string,
+  to: string
+): Promise<void> {
+  const url = new URL(`${API_BASE_URL}/api/files/rename`);
+  url.searchParams.set("from", from);
+  url.searchParams.set("to", to);
+
+  const res = await fetch(url.toString(), {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+  });
+
+  if (!res.ok) {
+    const text = await res.text().catch(() => "");
+    throw new Error(`Error de API ${res.status}: ${text || res.statusText}`);
+  }
+}
+
+/** Elimina un archivo o carpeta del servidor remoto. */
+export async function deleteFile(
+  path: string,
+  recursive = false
+): Promise<void> {
+  const url = new URL(`${API_BASE_URL}/api/files`);
+  url.searchParams.set("path", path);
+  if (recursive) {
+    url.searchParams.set("recursive", "true");
+  }
+
+  const res = await fetch(url.toString(), {
+    method: "DELETE",
+  });
+
+  if (!res.ok) {
+    const text = await res.text().catch(() => "");
+    throw new Error(`Error de API ${res.status}: ${text || res.statusText}`);
+  }
+}

@@ -3,9 +3,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   createDirectory,
+  deleteFile,
   FileEntry,
   ListResponse,
   listFiles,
+  renameFile,
   uploadFile,
 } from "@/utils/api";
 import FileItem from "@/components/ui/file-item";
@@ -59,6 +61,13 @@ export default function FileList({
   const [uploadError, setUploadError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  const [renaming, setRenaming] = useState<FileEntry | null>(null);
+  const [renameName, setRenameName] = useState("");
+  const [renameError, setRenameError] = useState<string | null>(null);
+  const renameInputRef = useRef<HTMLInputElement>(null);
+
+  const [deleting, setDeleting] = useState<FileEntry | null>(null);
+
   const breadcrumbs = useMemo(() => buildBreadcrumbs(currentPath), [currentPath]);
 
   const load = useCallback(
@@ -82,7 +91,9 @@ export default function FileList({
 
   const navigateTo = useCallback(
     async (path: string) => {
-      const url = `${window.location.pathname}?path=${encodeURIComponent(path)}`;
+      const url = `${window.location.pathname}?path=${encodeURIComponent(
+        path
+      )}`;
       window.history.pushState(null, "", url);
       await load(path);
       onPathChange?.();
@@ -91,10 +102,10 @@ export default function FileList({
   );
 
   useEffect(() => {
+    // Si la URL trae ?path= al cargar, usarla como punto de partida
     const params = new URLSearchParams(window.location.search);
     const pathParam = params.get("path");
     if (pathParam && pathParam !== currentPath) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
       load(pathParam);
     }
 
@@ -107,6 +118,7 @@ export default function FileList({
 
     window.addEventListener("popstate", handlePopState);
     return () => window.removeEventListener("popstate", handlePopState);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -116,7 +128,10 @@ export default function FileList({
     if (uploading && fileInputRef.current) {
       fileInputRef.current.click();
     }
-  }, [creating, uploading]);
+    if (renaming && renameInputRef.current) {
+      renameInputRef.current.focus();
+    }
+  }, [creating, uploading, renaming]);
 
   const handleEnter = (entry: FileEntry) => {
     navigateTo(entry.path);
@@ -135,6 +150,7 @@ export default function FileList({
     if (parentPath) navigateTo(parentPath);
   };
 
+  /* --- crear carpeta --- */
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     setCreateError(null);
@@ -167,6 +183,7 @@ export default function FileList({
     setCreating(false);
   };
 
+  /* --- subir archivo --- */
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0] ?? null;
     setSelectedFile(file);
@@ -192,6 +209,74 @@ export default function FileList({
     setUploadError(null);
     setUploading(false);
     if (fileInputRef.current) fileInputRef.current.value = "";
+  };
+
+  /* --- renombrar --- */
+  const handleStartRename = (entry: FileEntry) => {
+    setRenameName(entry.name);
+    setRenameError(null);
+    setRenaming(entry);
+  };
+
+  const handleRename = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setRenameError(null);
+    if (!renaming) return;
+
+    const newName = renameName.trim();
+    if (!newName) {
+      setRenameError("El nombre no puede estar vacío");
+      return;
+    }
+    if (/[\\/:*?"<>|]/.test(newName)) {
+      setRenameError("El nombre contiene caracteres no permitidos");
+      return;
+    }
+    if (newName === renaming.name) {
+      setRenaming(null);
+      return;
+    }
+
+    const targetPath = joinPath(getParentPath(currentPath) || "/", newName);
+    try {
+      await renameFile(renaming.path, targetPath);
+      setRenaming(null);
+      setRenameName("");
+      await load(currentPath);
+    } catch (err) {
+      setRenameError(
+        err instanceof Error ? err.message : "Error al renombrar"
+      );
+    }
+  };
+
+  const handleCancelRename = () => {
+    setRenaming(null);
+    setRenameName("");
+    setRenameError(null);
+  };
+
+  /* --- eliminar --- */
+  const handleStartDelete = (entry: FileEntry) => {
+    setDeleting(entry);
+  };
+
+  const handleDelete = async () => {
+    if (!deleting) return;
+    try {
+      await deleteFile(deleting.path, deleting.is_dir);
+      setDeleting(null);
+      await load(currentPath);
+    } catch (err) {
+      setDeleting(null);
+      setError(
+        err instanceof Error ? err.message : "Error al eliminar el elemento"
+      );
+    }
+  };
+
+  const handleCancelDelete = () => {
+    setDeleting(null);
   };
 
   if (error) {
@@ -251,6 +336,7 @@ export default function FileList({
         </div>
       </div>
 
+      {/* Dialog: Nueva carpeta */}
       {creating && (
         <div className="absolute inset-0 flex items-center justify-center bg-zinc-900/60 backdrop-blur-sm z-10">
           <form
@@ -296,6 +382,7 @@ export default function FileList({
         </div>
       )}
 
+      {/* Dialog: Subir archivo */}
       {uploading && (
         <div className="absolute inset-0 flex items-center justify-center bg-zinc-900/60 backdrop-blur-sm z-10">
           <div className="bg-white dark:bg-zinc-900 p-5 rounded-lg shadow-xl w-full max-w-md border border-zinc-200 dark:border-zinc-800">
@@ -337,6 +424,79 @@ export default function FileList({
         </div>
       )}
 
+      {/* Dialog: Renombrar */}
+      {renaming && (
+        <div className="absolute inset-0 flex items-center justify-center bg-zinc-900/60 backdrop-blur-sm z-10">
+          <form
+            onSubmit={handleRename}
+            className="bg-white dark:bg-zinc-900 p-5 rounded-lg shadow-xl w-full max-w-md border border-zinc-200 dark:border-zinc-800"
+          >
+            <div>
+              <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-2">
+                Renombrar {"\"" + renaming.name + "\""}
+              </label>
+              <input
+                ref={renameInputRef}
+                autoFocus
+                value={renameName}
+                onChange={(e) => {
+                  setRenameName(e.target.value);
+                  setRenameError(null);
+                }}
+                className="w-full px-3 py-2 text-sm border border-zinc-300 dark:border-zinc-700 rounded bg-zinc-50 dark:bg-zinc-800 text-zinc-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+              />
+              {renameError && (
+                <p className="mt-1 text-xs text-red-500">{renameError}</p>
+              )}
+            </div>
+            <div className="mt-4 flex items-end gap-2">
+              <button
+                type="button"
+                onClick={handleCancelRename}
+                className="px-3 py-1.5 text-xs rounded border border-zinc-300 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-700 transition-colors"
+              >
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                disabled={!renameName.trim()}
+                className="px-3 py-1.5 text-xs font-medium rounded bg-blue-600 text-white hover:bg-blue-700 disabled:bg-zinc-300 disabled:cursor-not-allowed transition-colors"
+              >
+                Renombrar
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Dialog: Eliminar */}
+      {deleting && (
+        <div className="absolute inset-0 flex items-center justify-center bg-zinc-900/60 backdrop-blur-sm z-10">
+          <div className="bg-white dark:bg-zinc-900 p-5 rounded-lg shadow-xl w-full max-w-md border border-zinc-200 dark:border-zinc-800 text-center">
+            <h3 className="text-sm font-medium text-zinc-900 dark:text-white mb-1">
+              ¿Eliminar {"\"" + deleting.name + "\""}?
+            </h3>
+            <p className="text-xs text-zinc-500 dark:text-zinc-400 mb-4">
+              Esta acción no se puede deshacer.
+            </p>
+            <div className="flex items-center justify-center gap-2">
+              <button
+                onClick={handleCancelDelete}
+                className="px-3 py-1.5 text-xs rounded border border-zinc-300 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-700 transition-colors"
+              >
+                Cancelar
+              </button>
+              <button
+                onClick={handleDelete}
+                className="px-3 py-1.5 text-xs font-medium rounded bg-red-600 text-white hover:bg-red-700 transition-colors"
+              >
+                Eliminar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       <div className="flex-1 overflow-y-auto relative">
         {entries.length === 0 && !loading && !error && (
           <div className="px-4 py-12 text-center text-zinc-400 text-sm">
@@ -349,6 +509,8 @@ export default function FileList({
             entry={entry}
             onEnter={handleEnter}
             onSelect={handleSelect}
+            onRename={handleStartRename}
+            onDelete={handleStartDelete}
           />
         ))}
       </div>
