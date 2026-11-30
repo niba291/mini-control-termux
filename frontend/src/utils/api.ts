@@ -1,4 +1,4 @@
-const API_BASE_URL =
+export const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_URL || "http://192.168.1.59:8080";
 
 export interface FileEntry {
@@ -67,6 +67,38 @@ export async function saveFileContent(
     method: "PUT",
     headers: { "Content-Type": "text/plain" },
     body: content,
+  });
+
+  if (!res.ok) {
+    const text = await res.text().catch(() => "");
+    throw new Error(`Error de API ${res.status}: ${text || res.statusText}`);
+  }
+}
+
+export async function createDirectory(path: string): Promise<void> {
+  const url = new URL(`${API_BASE_URL}/api/files/mkdir`);
+  url.searchParams.set("path", path);
+
+  const res = await fetch(url.toString(), {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+  });
+
+  if (!res.ok) {
+    const text = await res.text().catch(() => "");
+    throw new Error(`Error de API ${res.status}: ${text || res.statusText}`);
+  }
+}
+
+export async function uploadFile(path: string, file: File): Promise<void> {
+  const url = new URL(`${API_BASE_URL}/api/files/content`);
+  url.searchParams.set("path", path);
+  url.searchParams.set("overwrite", "true");
+
+  const res = await fetch(url.toString(), {
+    method: "PUT",
+    headers: { "Content-Type": file.type || "application/octet-stream" },
+    body: file,
   });
 
   if (!res.ok) {
