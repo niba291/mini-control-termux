@@ -1,13 +1,16 @@
 "use client";
 
+import { useState } from "react";
 import { FileEntry } from "@/utils/api";
 import { formatBytes, formatDate, getFileIcon } from "@/utils/media";
 
 interface FileItemProps {
   entry: FileEntry;
-  onEnter?: (entry: FileEntry) => void; // carpeta: navegar dentro
-  onSelect?: (entry: FileEntry) => void; // archivo: abrir en editor/visor
+  onEnter?: (entry: FileEntry) => void;
+  onSelect?: (entry: FileEntry) => void;
   onRequestMenu?: (entry: FileEntry, x: number, y: number) => void;
+  onDropEntry?: (source: FileEntry, target: FileEntry) => void;
+  isCut?: boolean;
 }
 
 export default function FileItem({
@@ -15,8 +18,12 @@ export default function FileItem({
   onEnter,
   onSelect,
   onRequestMenu,
+  onDropEntry,
+  isCut = false,
 }: FileItemProps) {
   const isDir = entry.is_dir;
+  const [isDragging, setIsDragging] = useState(false);
+  const [isDropTarget, setIsDropTarget] = useState(false);
 
   const handleClick = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -40,9 +47,60 @@ export default function FileItem({
     onRequestMenu?.(entry, rect.left, rect.bottom + 4);
   };
 
+  const handleDragStart = (e: React.DragEvent) => {
+    e.dataTransfer.setData("application/x-file-entry", JSON.stringify(entry));
+    e.dataTransfer.effectAllowed = "move";
+    setIsDragging(true);
+  };
+
+  const handleDragEnd = () => {
+    setIsDragging(false);
+    setIsDropTarget(false);
+  };
+
+  const handleDragOver = (e: React.DragEvent) => {
+    if (!isDir) return;
+    e.preventDefault();
+    e.stopPropagation();
+    e.dataTransfer.dropEffect = "move";
+    setIsDropTarget(true);
+  };
+
+  const handleDragLeave = () => {
+    if (isDir) setIsDropTarget(false);
+  };
+
+  const handleDrop = (e: React.DragEvent) => {
+    if (!isDir) return;
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDropTarget(false);
+
+    const raw = e.dataTransfer.getData("application/x-file-entry");
+    if (!raw) return;
+
+    try {
+      const source = JSON.parse(raw) as FileEntry;
+      if (source.path === entry.path) return;
+      onDropEntry?.(source, entry);
+    } catch { }
+  };
+
   return (
     <div
-      className="grid grid-cols-[1fr_110px_150px_40px] gap-4 px-4 py-2.5 items-center border-b border-zinc-100 dark:border-zinc-800 last:border-0 hover:bg-[#f1f3f4] dark:hover:bg-zinc-800/60 cursor-pointer transition-colors group"
+      draggable
+      onDragStart={handleDragStart}
+      onDragEnd={handleDragEnd}
+      onDragOver={handleDragOver}
+      onDragLeave={handleDragLeave}
+      onDrop={handleDrop}
+      className={`grid grid-cols-[1fr_110px_150px_40px] gap-4 px-4 py-2.5 items-center border-b border-zinc-100 dark:border-zinc-800 last:border-0 hover:bg-[#f1f3f4] dark:hover:bg-zinc-800/60 cursor-pointer transition-colors group ${
+        isDragging || isCut ? "opacity-50" : ""
+      } ${
+        isDropTarget
+          ? "ring-2 ring-inset ring-blue-500 bg-blue-50 dark:bg-blue-900/20"
+          : ""
+      }`}
       onClick={handleClick}
       onContextMenu={handleContextMenu}
       onKeyDown={(e) => {

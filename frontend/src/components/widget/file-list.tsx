@@ -58,6 +58,8 @@ export default function FileList({ path, onNavigate, onFileSelect }: FileListPro
     entry?: FileEntry;
   } | null>(null);
 
+  const [clipboard, setClipboard] = useState<FileEntry | null>(null);
+
   const [creating, setCreating] = useState(false);
   const [folderName, setFolderName] = useState("");
   const [createError, setCreateError] = useState<string | null>(null);
@@ -253,6 +255,45 @@ export default function FileList({ path, onNavigate, onFileSelect }: FileListPro
     setMenu({ x, y });
   };
 
+  const isSameOrInside = (targetPath: string, sourcePath: string) =>
+    targetPath === sourcePath || targetPath.startsWith(`${sourcePath}/`);
+
+  const moveEntryTo = async (
+    source: FileEntry,
+    targetDirPath: string
+  ): Promise<boolean> => {
+
+    if (getParentPath(source.path) === targetDirPath) return false;
+    if (source.is_dir && isSameOrInside(targetDirPath, source.path)) return false;
+
+    const targetPath = joinPath(targetDirPath, source.name);
+    try {
+      await renameFile(source.path, targetPath);
+      await load(path);
+      return true;
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Error al mover el elemento"
+      );
+      return false;
+    }
+  };
+
+  const handleDropEntry = (source: FileEntry, target: FileEntry) => {
+    if (!target.is_dir) return;
+    moveEntryTo(source, target.path);
+  };
+
+  const handleDropOnPath = (source: FileEntry, targetPath: string) => {
+    moveEntryTo(source, targetPath);
+  };
+
+  const handlePaste = async () => {
+    if (!clipboard) return;
+    const moved = await moveEntryTo(clipboard, path);
+    if (moved) setClipboard(null);
+  };
+
   const menuItems: MenuItem[] = menu?.entry
     ? [
         ...(menu.entry.is_dir
@@ -264,6 +305,11 @@ export default function FileList({ path, onNavigate, onFileSelect }: FileListPro
                 onClick: () => handleDownload(menu.entry!),
               },
             ]),
+        {
+          label: "Cortar",
+          icon: "✂️",
+          onClick: () => setClipboard(menu.entry!),
+        },
         {
           label: "Renombrar",
           icon: "✏️",
@@ -277,6 +323,15 @@ export default function FileList({ path, onNavigate, onFileSelect }: FileListPro
         },
       ]
     : [
+        ...(clipboard
+          ? [
+              {
+                label: `Pegar "${clipboard.name}"`,
+                icon: "📋",
+                onClick: handlePaste,
+              },
+            ]
+          : []),
         {
           label: "Nueva carpeta",
           icon: "📁",
@@ -355,7 +410,11 @@ export default function FileList({ path, onNavigate, onFileSelect }: FileListPro
       </div>
 
       <div className="flex items-center justify-between gap-3 px-6 py-2.5 border-b border-zinc-200 dark:border-zinc-800">
-        <Breadcrumb items={breadcrumbs} onSelect={onNavigate} />
+        <Breadcrumb
+          items={breadcrumbs}
+          onSelect={onNavigate}
+          onDropOnPath={handleDropOnPath}
+        />
         <div className="flex items-center gap-2 shrink-0">
           {loading && (
             <span className="text-[10px] text-zinc-500 animate-pulse">
@@ -371,6 +430,21 @@ export default function FileList({ path, onNavigate, onFileSelect }: FileListPro
           </button>
         </div>
       </div>
+
+      {clipboard && (
+        <div className="flex items-center justify-between gap-3 px-6 py-2 bg-blue-50 dark:bg-blue-900/20 border-b border-blue-200 dark:border-blue-800 text-xs text-blue-700 dark:text-blue-300">
+          <span className="truncate">
+            ✂️ <strong>{clipboard.name}</strong> listo para pegar — abre una
+            carpeta y usa «Pegar» (click derecho en el fondo)
+          </span>
+          <button
+            onClick={() => setClipboard(null)}
+            className="shrink-0 underline underline-offset-4 hover:text-blue-900 dark:hover:text-blue-100"
+          >
+            Cancelar
+          </button>
+        </div>
+      )}
 
       <div className="flex-1 overflow-auto px-6 py-4">
         {error ? (
@@ -418,6 +492,8 @@ export default function FileList({ path, onNavigate, onFileSelect }: FileListPro
                 onEnter={(e) => onNavigate(e.path)}
                 onSelect={onFileSelect}
                 onRequestMenu={openEntryMenu}
+                onDropEntry={handleDropEntry}
+                isCut={clipboard?.path === entry.path}
               />
             ))}
           </div>
