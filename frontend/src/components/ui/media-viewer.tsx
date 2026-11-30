@@ -1,6 +1,5 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { API_BASE_URL, downloadFile } from "@/utils/api";
 import { getMediaType } from "@/utils/media";
 
@@ -11,57 +10,9 @@ interface MediaViewerProps {
 
 export default function MediaViewer({ entry, onClose }: MediaViewerProps) {
   const type = getMediaType(entry.name);
-  const isStreamed = type === "video" || type === "audio";
   const contentUrl = `${API_BASE_URL}/api/files/content?path=${encodeURIComponent(
     entry.path
   )}`;
-
-  const [blobUrl, setBlobUrl] = useState<string | null>(null);
-  const [loading, setLoading] = useState(isStreamed);
-  const [error, setError] = useState<string | null>(null);
-
-  // Cargar el video/audio completo como blob para permitir avanzar/retroceder.
-  // El backend no soporta HTTP Range, así que el <video> no puede hacer seek
-  // sobre la URL remota; un blob local sí lo permite.
-  useEffect(() => {
-    if (!isStreamed) return;
-
-    let cancelled = false;
-    let objectUrl: string | null = null;
-
-    setBlobUrl(null);
-    setLoading(true);
-    setError(null);
-
-    fetch(contentUrl)
-      .then((res) => {
-        if (!res.ok) {
-          throw new Error(`Error ${res.status}: ${res.statusText}`);
-        }
-        return res.blob();
-      })
-      .then((blob) => {
-        if (cancelled) return;
-        objectUrl = URL.createObjectURL(blob);
-        setBlobUrl(objectUrl);
-      })
-      .catch((err) => {
-        if (cancelled) return;
-        setError(
-          err instanceof Error ? err.message : "Error al cargar el archivo"
-        );
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-
-    return () => {
-      cancelled = true;
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
-    };
-  }, [contentUrl, isStreamed]);
-
-  const mediaSrc = isStreamed ? blobUrl : contentUrl;
 
   return (
     <div className="flex flex-col h-full border border-zinc-200 dark:border-zinc-800 rounded-lg bg-white dark:bg-zinc-900 overflow-hidden shadow-sm flex-1">
@@ -86,22 +37,7 @@ export default function MediaViewer({ entry, onClose }: MediaViewerProps) {
       </header>
 
       <div className="flex-1 bg-black flex items-center justify-center p-4 overflow-auto">
-        {error ? (
-          <div className="text-center text-red-400 text-sm">
-            <p>{error}</p>
-            <button
-              onClick={() => window.open(contentUrl, "_blank")}
-              className="mt-3 text-xs underline underline-offset-4 hover:text-red-300"
-            >
-              Abrir directamente
-            </button>
-          </div>
-        ) : loading ? (
-          <div className="flex flex-col items-center gap-2 text-zinc-400 text-sm">
-            <span className="w-6 h-6 border-2 border-zinc-600 border-t-zinc-200 rounded-full animate-spin" />
-            Cargando…
-          </div>
-        ) : type === "image" ? (
+        {type === "image" ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
             src={contentUrl}
@@ -113,11 +49,17 @@ export default function MediaViewer({ entry, onClose }: MediaViewerProps) {
             }}
           />
         ) : type === "audio" ? (
-          <audio controls src={mediaSrc ?? undefined} className="w-full max-w-xl" />
+          <audio
+            controls
+            preload="metadata"
+            src={contentUrl}
+            className="w-full max-w-xl"
+          />
         ) : (
           <video
             controls
-            src={mediaSrc ?? undefined}
+            preload="metadata"
+            src={contentUrl}
             className="max-w-full max-h-full rounded-md text-white"
           />
         )}
