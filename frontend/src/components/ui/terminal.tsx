@@ -184,7 +184,7 @@ export default function Terminal({ cwd }: TerminalProps) {
   };
 
   return (
-    <div className="flex flex-col h-full border border-zinc-800 dark:border-zinc-700 rounded-lg bg-zinc-950 dark:bg-zinc-950 shadow-lg overflow-hidden flex-1 min-h-[400px]">
+    <div className="flex flex-col h-full border border-zinc-800 dark:border-zinc-700 rounded-lg bg-zinc-950 dark:bg-zinc-950 shadow-lg overflow-hidden">
       <div className="px-3 py-2 bg-zinc-900 dark:bg-zinc-900 border-b border-zinc-800 dark:border-zinc-700 flex items-center justify-between">
         <div className="flex items-center gap-2">
           <div className="flex gap-1.5">

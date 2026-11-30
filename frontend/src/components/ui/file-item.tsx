@@ -1,28 +1,25 @@
-import { useState } from "react";
+"use client";
+
 import { FileEntry } from "@/utils/api";
+import { formatBytes, formatDate, getFileIcon } from "@/utils/media";
 
 interface FileItemProps {
   entry: FileEntry;
-  onEnter?: (entry: FileEntry) => void;
-  onSelect?: (entry: FileEntry) => void;
-  onRename?: (entry: FileEntry) => void;
-  onDelete?: (entry: FileEntry) => void;
-  onDownload?: (entry: FileEntry) => void;
+  onEnter?: (entry: FileEntry) => void; // carpeta: navegar dentro
+  onSelect?: (entry: FileEntry) => void; // archivo: abrir en editor/visor
+  onRequestMenu?: (entry: FileEntry, x: number, y: number) => void;
 }
 
 export default function FileItem({
   entry,
   onEnter,
   onSelect,
-  onRename,
-  onDelete,
-  onDownload,
+  onRequestMenu,
 }: FileItemProps) {
   const isDir = entry.is_dir;
-  const [menuOpen, setMenuOpen] = useState(false);
 
-  const handleClick = () => {
-    setMenuOpen(false);
+  const handleClick = (e: React.MouseEvent) => {
+    e.stopPropagation();
     if (isDir) {
       onEnter?.(entry);
     } else {
@@ -30,24 +27,29 @@ export default function FileItem({
     }
   };
 
-  const handleMenu = (action: "rename" | "delete" | "download") => {
-    setMenuOpen(false);
-    if (action === "rename") {
-      onRename?.(entry);
-    } else if (action === "delete") {
-      onDelete?.(entry);
-    } else {
-      onDownload?.(entry);
-    }
+  const handleContextMenu = (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    onRequestMenu?.(entry, e.clientX, e.clientY);
+  };
+
+  const handleMenuButton = (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    onRequestMenu?.(entry, rect.left, rect.bottom + 4);
   };
 
   return (
     <div
-      className="flex items-center justify-between px-3 py-2 text-sm border-b border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-900/50 cursor-pointer rounded-md transition-colors group"
+      className="grid grid-cols-[1fr_110px_150px_40px] gap-4 px-4 py-2.5 items-center border-b border-zinc-100 dark:border-zinc-800 last:border-0 hover:bg-[#f1f3f4] dark:hover:bg-zinc-800/60 cursor-pointer transition-colors group"
       onClick={handleClick}
+      onContextMenu={handleContextMenu}
       onKeyDown={(e) => {
         if (e.key === "Enter") {
-          handleClick();
+          e.preventDefault();
+          if (isDir) onEnter?.(entry);
+          else onSelect?.(entry);
         }
       }}
       role="button"
@@ -55,61 +57,30 @@ export default function FileItem({
       aria-label={entry.name}
     >
       <div className="flex items-center gap-3 min-w-0">
-        {isDir ? (
-          <span className="text-blue-600 dark:text-blue-400 select-none">📁</span>
-        ) : (
-          <span className="text-zinc-400 select-none">📄</span>
-        )}
-        <span className="truncate font-medium text-zinc-800 dark:text-zinc-200">
+        <span className="text-lg leading-none select-none shrink-0">
+          {getFileIcon(entry.name, isDir)}
+        </span>
+        <span className="truncate text-sm text-zinc-800 dark:text-zinc-200">
           {entry.name}
         </span>
       </div>
-      {!isDir && (
-        <span className="text-xs text-zinc-500 dark:text-zinc-500">
-          {(entry.size / 1024).toFixed(1)} KB
-        </span>
-      )}
 
-      <div className="flex items-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+      <span className="text-xs text-zinc-500 dark:text-zinc-400 truncate">
+        {isDir ? "—" : formatBytes(entry.size)}
+      </span>
+
+      <span className="text-xs text-zinc-500 dark:text-zinc-400 truncate">
+        {formatDate(entry.modified)}
+      </span>
+
+      <div className="flex justify-center">
         <button
-          onClick={(e) => {
-            e.stopPropagation();
-            setMenuOpen((open) => !open);
-          }}
-          className="p-1.5 rounded hover:bg-zinc-200 dark:hover:bg-zinc-800 text-zinc-400 hover:text-zinc-900 dark:hover:text-white transition-colors"
+          onClick={handleMenuButton}
+          className="p-1.5 rounded-full hover:bg-zinc-200 dark:hover:bg-zinc-700 text-zinc-500 dark:text-zinc-400 opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity"
           aria-label="Más acciones"
         >
-          <span className="text-xs">⋮</span>
+          <span className="text-sm leading-none">⋮</span>
         </button>
-
-        {menuOpen && (
-          <div className="absolute right-0 mt-2 w-32 rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-lg py-1 z-20">
-            {onRename && (
-              <button
-                onClick={() => handleMenu("rename")}
-                className="w-full text-left px-3 py-2 text-xs text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800"
-              >
-                ✏️ Renombrar
-              </button>
-            )}
-            {onDelete && (
-              <button
-                onClick={() => handleMenu("delete")}
-                className="w-full text-left px-3 py-2 text-xs text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20"
-              >
-                🗑️ Eliminar
-              </button>
-            )}
-            {onDownload && !isDir && (
-              <button
-                onClick={() => handleMenu("download")}
-                className="w-full text-left px-3 py-2 text-xs text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800"
-              >
-                ⬇️ Descargar
-              </button>
-            )}
-          </div>
-        )}
       </div>
     </div>
   );

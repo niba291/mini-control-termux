@@ -10,32 +10,32 @@ interface BreadcrumbProps {
 
 export default function Breadcrumb({ items, onSelect }: BreadcrumbProps) {
   return (
-    <div className="flex items-center gap-1 overflow-x-auto pb-2 px-4 no-scrollbar">
+    <div className="flex items-center gap-0.5 overflow-x-auto no-scrollbar text-sm">
       <button
         onClick={() => onSelect("/")}
-        className="flex items-center gap-1 text-xs text-zinc-400 hover:text-blue-600 dark:hover:text-blue-400"
+        className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-zinc-600 dark:text-zinc-400 hover:bg-zinc-200 dark:hover:bg-zinc-800 transition-colors shrink-0"
       >
-        <span className="text-[10px]">🏠</span>
+        <span className="text-[11px]">🏠</span>
+        <span className="font-medium">Mi unidad</span>
       </button>
 
       {items.map((item, i) => {
         const isLast = i === items.length - 1;
         return (
-          <div key={item.path} className="flex items-center gap-1">
-            {!isLast && (
+          <div key={item.path} className="flex items-center gap-0.5 shrink-0">
+            <span className="text-zinc-300 dark:text-zinc-600 text-xs">/</span>
+            {isLast ? (
+              <span className="px-2.5 py-1 text-zinc-800 dark:text-zinc-200 font-medium truncate max-w-60">
+                {item.name}
+              </span>
+            ) : (
               <button
                 onClick={() => onSelect(item.path)}
-                className="flex items-center gap-1 text-xs text-blue-600 dark:text-blue-400 hover:underline"
+                className="px-2.5 py-1 rounded-full text-zinc-600 dark:text-zinc-400 hover:bg-zinc-200 dark:hover:bg-zinc-800 transition-colors truncate max-w-50"
               >
                 {item.name}
               </button>
             )}
-            {isLast && (
-              <span className="text-xs text-zinc-500 dark:text-zinc-500 truncate max-w-75">
-                {item.name}
-              </span>
-            )}
-            {!isLast && <span className="text-xs text-zinc-400">/</span>}
           </div>
         );
       })}

@@ -1,76 +1,71 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { FileEntry } from "@/utils/api";
+import { getMediaType } from "@/utils/media";
+import Sidebar from "@/components/widget/sidebar";
 import FileList from "@/components/widget/file-list";
 import FileEditor from "@/components/ui/file-editor";
 import MediaViewer from "@/components/ui/media-viewer";
 import Terminal from "@/components/ui/terminal";
 
 export default function Home() {
+  const [currentPath, setCurrentPath] = useState("/");
   const [selectedFile, setSelectedFile] = useState<FileEntry | null>(null);
   const [terminalOpen, setTerminalOpen] = useState(false);
 
-  const mediaType = selectedFile
-    ? (() => {
-        const name = selectedFile.name;
-        const ext = name.slice(name.lastIndexOf(".")).toLowerCase();
-        const images = new Set([
-          ".jpg",
-          ".jpeg",
-          ".png",
-          ".gif",
-          ".webp",
-          ".svg",
-          ".bmp",
-          ".ico",
-          ".tiff",
-        ]);
-        const videos = new Set([
-          ".mp4",
-          ".webm",
-          ".ogg",
-          ".mov",
-          ".avi",
-          ".mkv",
-          ".m4v",
-        ]);
-        if (images.has(ext)) return "image";
-        if (videos.has(ext)) return "video";
-        return "none";
-      })()
-    : "none";
+  const navigate = useCallback((path: string) => {
+    window.history.pushState(null, "", `?path=${encodeURIComponent(path)}`);
+    setCurrentPath(path);
+    setSelectedFile(null);
+  }, []);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setCurrentPath(params.get("path") || "/");
+
+    const handlePop = () => {
+      const p = new URLSearchParams(window.location.search).get("path") || "/";
+      setCurrentPath(p);
+      setSelectedFile(null);
+    };
+
+    window.addEventListener("popstate", handlePop);
+    return () => window.removeEventListener("popstate", handlePop);
+  }, []);
+
+  const mediaType = selectedFile ? getMediaType(selectedFile.name) : "none";
 
   return (
-    <div className="flex flex-col flex-1 p-8 max-w-6xl mx-auto h-full">
-      <div className="mb-8 flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-zinc-900 dark:text-white">
-            Archivos
-          </h1>
-          <p className="mt-1 text-zinc-500 dark:text-zinc-400 text-sm">
-            Explora, lee, edita y previsualiza archivos del servidor remoto
-          </p>
-        </div>
-        <button
-          onClick={() => setTerminalOpen(!terminalOpen)}
-          className="px-4 py-2 text-xs font-medium rounded border border-zinc-300 dark:border-zinc-700 bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-200 dark:hover:bg-zinc-700 transition-colors"
-        >
-          {terminalOpen ? "Ocultar" : "Mostrar"} terminal
-        </button>
-      </div>
+    <div className="flex h-screen overflow-hidden bg-[#f8f9fa] dark:bg-zinc-950 text-zinc-800 dark:text-zinc-100">
+      <Sidebar
+        currentPath={currentPath}
+        onNavigate={navigate}
+        terminalOpen={terminalOpen}
+        onToggleTerminal={() => setTerminalOpen((open) => !open)}
+      />
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 h-[calc(100vh-220px)]">
-        <div className="lg:col-span-6 flex flex-col h-full">
+      <main className="flex-1 flex flex-col min-w-0 h-full">
+        <div className="flex-1 min-h-0">
           <FileList
+            path={currentPath}
+            onNavigate={navigate}
             onFileSelect={setSelectedFile}
-            onPathChange={() => setSelectedFile(null)}
           />
         </div>
 
-        <div className="lg:col-span-6 flex flex-col h-full">
-          {selectedFile ? (
-            mediaType === "image" || mediaType === "video" ? (
+        {terminalOpen && (
+          <div className="h-[38vh] shrink-0 border-t border-zinc-800 bg-zinc-950 p-3">
+            <Terminal cwd={currentPath} />
+          </div>
+        )}
+      </main>
+
+      {selectedFile && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 md:p-10">
+          <div className="w-full max-w-4xl h-full max-h-[85vh] flex">
+            {mediaType === "image" || mediaType === "video" ? (
               <MediaViewer
                 entry={selectedFile}
                 onClose={() => setSelectedFile(null)}
@@ -80,35 +75,18 @@ export default function Home() {
                 entry={selectedFile}
                 onClose={() => setSelectedFile(null)}
               />
-            )
-          ) : (
-            <div className="flex-1 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 flex flex-col items-center justify-center p-8 text-center shadow-sm">
-              <span className="text-zinc-400 text-4xl mb-3">📄</span>
-              <h2 className="text-sm font-semibold text-zinc-900 dark:text-white mb-1">
-                Selecciona un archivo
-              </h2>
-              <p className="text-xs text-zinc-500 dark:text-zinc-400 max-w-xs">
-                Haz clic en cualquier archivo de la lista para leerlo, editarlo
-                o previsualizarlo (imágenes y videos).
-              </p>
-            </div>
-          )}
-        </div>
-      </div>
-
-      {terminalOpen && (
-        <div className="mt-6 flex flex-col h-[45vh]">
-          <div className="flex items-center justify-between mb-2">
-            <h2 className="text-sm font-semibold text-zinc-900 dark:text-white">
-              Terminal
-            </h2>
-            <p className="text-xs text-zinc-500 dark:text-zinc-400">
-              Ejecuta comandos en el servidor remoto
-            </p>
+            )}
           </div>
-          <Terminal cwd="/" />
         </div>
       )}
+
+      <button
+        onClick={() => setTerminalOpen((open) => !open)}
+        className="md:hidden fixed bottom-4 right-4 z-40 w-12 h-12 rounded-full bg-blue-600 text-white shadow-lg flex items-center justify-center text-lg"
+        aria-label="Terminal"
+      >
+        ⌨️
+      </button>
     </div>
   );
 }

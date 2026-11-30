@@ -13,11 +13,12 @@ import {
 } from "@/utils/api";
 import FileItem from "@/components/ui/file-item";
 import Breadcrumb from "@/components/ui/breadcrumb";
+import ContextMenu, { MenuItem } from "@/components/ui/context-menu";
 
 interface FileListProps {
-  initialPath?: string;
-  onFileSelect?: (entry: FileEntry) => void;
-  onPathChange?: () => void;
+  path: string;
+  onNavigate: (path: string) => void;
+  onFileSelect: (entry: FileEntry) => void;
 }
 
 function buildBreadcrumbs(currentPath: string) {
@@ -43,14 +44,19 @@ function joinPath(parent: string, name: string) {
   return `${normalized}/${name}`;
 }
 
-export default function FileList({
-  onFileSelect,
-  onPathChange,
-}: FileListProps) {
+export default function FileList({ path, onNavigate, onFileSelect }: FileListProps) {
   const [entries, setEntries] = useState<FileEntry[]>([]);
-  const [currentPath, setCurrentPath] = useState<string>("/");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [search, setSearch] = useState("");
+
+  const [newMenuOpen, setNewMenuOpen] = useState(false);
+
+  const [menu, setMenu] = useState<{
+    x: number;
+    y: number;
+    entry?: FileEntry;
+  } | null>(null);
 
   const [creating, setCreating] = useState(false);
   const [folderName, setFolderName] = useState("");
@@ -69,58 +75,28 @@ export default function FileList({
 
   const [deleting, setDeleting] = useState<FileEntry | null>(null);
 
-  const breadcrumbs = useMemo(() => buildBreadcrumbs(currentPath), [currentPath]);
+  const breadcrumbs = useMemo(() => buildBreadcrumbs(path), [path]);
 
-  const load = useCallback(
-    async (path?: string) => {
-      setLoading(true);
-      setError(null);
-      try {
-        const data: ListResponse = await listFiles(path);
-        setEntries(data.entries);
-        setCurrentPath(data.path);
-      } catch (err) {
-        setError(
-          err instanceof Error ? err.message : "Error al cargar los archivos"
-        );
-      } finally {
-        setLoading(false);
-      }
-    },
-    []
-  );
-
-  const navigateTo = useCallback(
-    async (path: string) => {
-      const url = `${window.location.pathname}?path=${encodeURIComponent(
-        path
-      )}`;
-      window.history.pushState(null, "", url);
-      await load(path);
-      onPathChange?.();
-    },
-    [load, onPathChange]
-  );
+  const load = useCallback(async (p: string) => {
+    setLoading(true);
+    setError(null);
+    try {
+      const data: ListResponse = await listFiles(p);
+      setEntries(data.entries);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Error al cargar los archivos"
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const pathParam = params.get("path");
-    if (pathParam && pathParam !== currentPath) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      load(pathParam);
-    }
-
-    const handlePopState = () => {
-      const params = new URLSearchParams(window.location.search);
-      const path = params.get("path") || "/";
-      load(path);
-      onPathChange?.();
-    };
-
-    window.addEventListener("popstate", handlePopState);
-    return () => window.removeEventListener("popstate", handlePopState);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    load(path);
+    setSearch("");
+  }, [path, load]);
 
   useEffect(() => {
     if (creating && folderInputRef.current) {
@@ -134,22 +110,13 @@ export default function FileList({
     }
   }, [creating, uploading, renaming]);
 
-  const handleEnter = (entry: FileEntry) => {
-    navigateTo(entry.path);
-  };
+  const filteredEntries = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return entries;
+    return entries.filter((entry) => entry.name.toLowerCase().includes(q));
+  }, [entries, search]);
 
-  const handleSelect = (entry: FileEntry) => {
-    onFileSelect?.(entry);
-  };
-
-  const handleBreadcrumb = (path: string) => {
-    navigateTo(path);
-  };
-
-  const parentPath = getParentPath(currentPath);
-  const handleGoUp = () => {
-    if (parentPath) navigateTo(parentPath);
-  };
+  const parentPath = getParentPath(path);
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -164,12 +131,12 @@ export default function FileList({
       return;
     }
 
-    const targetPath = joinPath(currentPath, name);
+    const targetPath = joinPath(path, name);
     try {
       await createDirectory(targetPath);
       setFolderName("");
       setCreating(false);
-      await load(currentPath);
+      await load(path);
     } catch (err) {
       setCreateError(
         err instanceof Error ? err.message : "Error al crear la carpeta"
@@ -190,12 +157,12 @@ export default function FileList({
 
     if (!file) return;
 
-    const targetPath = joinPath(currentPath, file.name);
+    const targetPath = joinPath(path, file.name);
     try {
       await uploadFile(targetPath, file);
       setSelectedFile(null);
       setUploading(false);
-      await load(currentPath);
+      await load(path);
     } catch (err) {
       setUploadError(
         err instanceof Error ? err.message : "Error al subir el archivo"
@@ -235,16 +202,14 @@ export default function FileList({
       return;
     }
 
-    const targetPath = joinPath(getParentPath(currentPath) || "/", newName);
+    const targetPath = joinPath(path, newName);
     try {
       await renameFile(renaming.path, targetPath);
       setRenaming(null);
       setRenameName("");
-      await load(currentPath);
+      await load(path);
     } catch (err) {
-      setRenameError(
-        err instanceof Error ? err.message : "Error al renombrar"
-      );
+      setRenameError(err instanceof Error ? err.message : "Error al renombrar");
     }
   };
 
@@ -263,7 +228,7 @@ export default function FileList({
     try {
       await deleteFile(deleting.path, deleting.is_dir);
       setDeleting(null);
-      await load(currentPath);
+      await load(path);
     } catch (err) {
       setDeleting(null);
       setError(
@@ -280,100 +245,220 @@ export default function FileList({
     downloadFile(entry.path, entry.name);
   };
 
-  if (error) {
-    return (
-      <div className="p-6 text-center text-red-500 dark:text-red-400">
-        <p className="font-medium">{error}</p>
-        <button
-          onClick={() => load()}
-          className="mt-3 text-xs underline underline-offset-4 hover:text-red-700 dark:hover:text-red-300"
-        >
-          Reintentar
-        </button>
-      </div>
-    );
-  }
+  const openEntryMenu = (entry: FileEntry, x: number, y: number) => {
+    setMenu({ x, y, entry });
+  };
+
+  const openBackgroundMenu = (x: number, y: number) => {
+    setMenu({ x, y });
+  };
+
+  const menuItems: MenuItem[] = menu?.entry
+    ? [
+        ...(menu.entry.is_dir
+          ? []
+          : [
+              {
+                label: "Descargar",
+                icon: "⬇️",
+                onClick: () => handleDownload(menu.entry!),
+              },
+            ]),
+        {
+          label: "Renombrar",
+          icon: "✏️",
+          onClick: () => handleStartRename(menu.entry!),
+        },
+        {
+          label: "Eliminar",
+          icon: "🗑️",
+          danger: true,
+          onClick: () => handleStartDelete(menu.entry!),
+        },
+      ]
+    : [
+        {
+          label: "Nueva carpeta",
+          icon: "📁",
+          onClick: () => {
+            setCreateError(null);
+            setCreating(true);
+          },
+        },
+        {
+          label: "Subir archivo",
+          icon: "📤",
+          onClick: () => {
+            setUploadError(null);
+            setSelectedFile(null);
+            setUploading(true);
+          },
+        },
+      ];
 
   return (
-    <div className="flex flex-col h-full border border-zinc-200 dark:border-zinc-800 rounded-lg bg-white dark:bg-zinc-900 overflow-hidden shadow-sm">
-      <div className="px-4 py-3 border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-800 flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <Breadcrumb items={breadcrumbs} onSelect={handleBreadcrumb} />
+    <div className="flex flex-col h-full min-h-0">
+      <div className="flex items-center gap-4 px-6 py-3 border-b border-zinc-200 dark:border-zinc-800">
+        <div className="relative flex-1 max-w-2xl">
+          <span className="absolute left-4 top-1/2 -translate-y-1/2 text-zinc-400 text-sm">
+            🔍
+          </span>
+          <input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Buscar en Mi unidad"
+            className="w-full pl-10 pr-4 py-2.5 rounded-full bg-zinc-100 dark:bg-zinc-800 text-sm text-zinc-800 dark:text-zinc-200 placeholder-zinc-500 outline-none focus:bg-white dark:focus:bg-zinc-900 focus:ring-2 focus:ring-blue-500/40 border border-transparent focus:border-blue-500/40 transition"
+          />
         </div>
-        <div className="flex items-center gap-2">
+
+        <div className="relative ml-auto">
           <button
-            onClick={handleGoUp}
-            disabled={!parentPath || loading}
-            className="px-3 py-1.5 text-xs font-medium rounded border border-zinc-300 dark:border-zinc-700 bg-zinc-100 dark:bg-zinc-900/50 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-200 dark:hover:bg-zinc-800 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+            onClick={() => setNewMenuOpen((open) => !open)}
+            className="flex items-center gap-2 pl-4 pr-5 py-2.5 rounded-full bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 shadow-sm hover:shadow text-sm font-medium text-zinc-700 dark:text-zinc-200 transition"
           >
-            ⬆ Subir nivel
+            <span className="text-blue-600 text-lg leading-none">+</span>
+            Nuevo
           </button>
-          <button
-            onClick={() => {
-              setCreateError(null);
-              setCreating(true);
-            }}
-            disabled={loading || uploading}
-            className="px-3 py-1.5 text-xs font-medium rounded border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-          >
-            + Nueva carpeta
-          </button>
-          <button
-            onClick={() => {
-              setUploadError(null);
-              setSelectedFile(null);
-              setUploading(true);
-            }}
-            disabled={loading || creating}
-            className="px-3 py-1.5 text-xs font-medium rounded border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-          >
-            📤 Subir archivo
-          </button>
+
+          {newMenuOpen && (
+            <>
+              <div
+                className="fixed inset-0 z-10"
+                onClick={() => setNewMenuOpen(false)}
+              />
+              <div className="absolute right-0 mt-2 w-52 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 shadow-xl py-2 z-20">
+                <button
+                  onClick={() => {
+                    setNewMenuOpen(false);
+                    setCreateError(null);
+                    setCreating(true);
+                  }}
+                  className="w-full flex items-center gap-3 text-left px-4 py-2.5 text-sm text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                >
+                  📁 Nueva carpeta
+                </button>
+                <button
+                  onClick={() => {
+                    setNewMenuOpen(false);
+                    setUploadError(null);
+                    setSelectedFile(null);
+                    setUploading(true);
+                  }}
+                  className="w-full flex items-center gap-3 text-left px-4 py-2.5 text-sm text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                >
+                  📤 Subir archivo
+                </button>
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+
+      <div className="flex items-center justify-between gap-3 px-6 py-2.5 border-b border-zinc-200 dark:border-zinc-800">
+        <Breadcrumb items={breadcrumbs} onSelect={onNavigate} />
+        <div className="flex items-center gap-2 shrink-0">
           {loading && (
             <span className="text-[10px] text-zinc-500 animate-pulse">
               cargando…
             </span>
           )}
+          <button
+            onClick={() => parentPath && onNavigate(parentPath)}
+            disabled={!parentPath || loading}
+            className="px-3 py-1.5 text-xs font-medium rounded-full border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 disabled:opacity-40 disabled:cursor-not-allowed transition"
+          >
+            ⬆ Subir nivel
+          </button>
         </div>
       </div>
 
+      <div className="flex-1 overflow-auto px-6 py-4">
+        {error ? (
+          <div className="p-6 text-center text-red-500 dark:text-red-400">
+            <p className="font-medium">{error}</p>
+            <button
+              onClick={() => load(path)}
+              className="mt-3 text-xs underline underline-offset-4 hover:text-red-700 dark:hover:text-red-300"
+            >
+              Reintentar
+            </button>
+          </div>
+        ) : (
+          <div
+            className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-hidden"
+            onContextMenu={(e) => {
+              e.preventDefault();
+              openBackgroundMenu(e.clientX, e.clientY);
+            }}
+            onClick={(e) => {
+              if (e.target === e.currentTarget) {
+                openBackgroundMenu(e.clientX, e.clientY);
+              }
+            }}
+          >
+            <div className="grid grid-cols-[1fr_110px_150px_40px] gap-4 px-4 py-2.5 border-b border-zinc-200 dark:border-zinc-800 text-[11px] font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
+              <span>Nombre</span>
+              <span>Tamaño</span>
+              <span>Modificado</span>
+              <span></span>
+            </div>
+
+            {filteredEntries.length === 0 && !loading && (
+              <div className="px-4 py-16 text-center text-zinc-400 text-sm">
+                {search
+                  ? `Sin resultados para "${search}"`
+                  : "Esta carpeta está vacía"}
+              </div>
+            )}
+
+            {filteredEntries.map((entry) => (
+              <FileItem
+                key={entry.path}
+                entry={entry}
+                onEnter={(e) => onNavigate(e.path)}
+                onSelect={onFileSelect}
+                onRequestMenu={openEntryMenu}
+              />
+            ))}
+          </div>
+        )}
+      </div>
+
       {creating && (
-        <div className="absolute inset-0 flex items-center justify-center bg-zinc-900/60 backdrop-blur-sm z-10">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm">
           <form
             onSubmit={handleCreate}
-            className="bg-white dark:bg-zinc-900 p-5 rounded-lg shadow-xl w-full max-w-md border border-zinc-200 dark:border-zinc-800"
+            className="bg-white dark:bg-zinc-900 p-6 rounded-2xl shadow-2xl w-full max-w-md border border-zinc-200 dark:border-zinc-800"
           >
-            <div>
-              <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-2">
-                Nombre de la carpeta
-              </label>
-              <input
-                ref={folderInputRef}
-                autoFocus
-                value={folderName}
-                onChange={(e) => {
-                  setFolderName(e.target.value);
-                  setCreateError(null);
-                }}
-                placeholder="ej. mis-documentos"
-                className="w-full px-3 py-2 text-sm border border-zinc-300 dark:border-zinc-700 rounded bg-zinc-50 dark:bg-zinc-800 text-zinc-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
-              />
-              {createError && (
-                <p className="mt-1 text-xs text-red-500">{createError}</p>
-              )}
-            </div>
-            <div className="mt-4 flex items-end gap-2">
+            <h3 className="text-base font-medium text-zinc-900 dark:text-white mb-4">
+              Nueva carpeta
+            </h3>
+            <input
+              ref={folderInputRef}
+              autoFocus
+              value={folderName}
+              onChange={(e) => {
+                setFolderName(e.target.value);
+                setCreateError(null);
+              }}
+              placeholder="Nombre de la carpeta"
+              className="w-full px-3 py-2.5 text-sm border border-zinc-300 dark:border-zinc-700 rounded-lg bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+            />
+            {createError && (
+              <p className="mt-2 text-xs text-red-500">{createError}</p>
+            )}
+            <div className="mt-6 flex justify-end gap-2">
               <button
                 type="button"
                 onClick={handleCancelCreate}
-                className="px-3 py-1.5 text-xs rounded border border-zinc-300 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-700 transition-colors"
+                className="px-4 py-2 text-sm rounded-full text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition"
               >
                 Cancelar
               </button>
               <button
                 type="submit"
                 disabled={!folderName.trim()}
-                className="px-3 py-1.5 text-xs font-medium rounded bg-blue-600 text-white hover:bg-blue-700 disabled:bg-zinc-300 disabled:cursor-not-allowed transition-colors"
+                className="px-4 py-2 text-sm font-medium rounded-full bg-blue-600 text-white hover:bg-blue-700 disabled:bg-zinc-300 disabled:cursor-not-allowed transition"
               >
                 Crear
               </button>
@@ -383,38 +468,34 @@ export default function FileList({
       )}
 
       {uploading && (
-        <div className="absolute inset-0 flex items-center justify-center bg-zinc-900/60 backdrop-blur-sm z-10">
-          <div className="bg-white dark:bg-zinc-900 p-5 rounded-lg shadow-xl w-full max-w-md border border-zinc-200 dark:border-zinc-800">
-            <div className="mb-4">
-              <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-2">
-                Seleccionar archivo
-              </label>
-              <input
-                ref={fileInputRef}
-                type="file"
-                onChange={handleFileChange}
-                className="w-full text-xs text-zinc-700 dark:text-zinc-300 file:mr-4 file:py-1 file:px-3 file:rounded file:border-0 file:text-sm file:font-medium file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 dark:file:bg-zinc-800 dark:file:text-blue-300 dark:hover:file:bg-zinc-700 cursor-pointer"
-              />
-              {selectedFile && (
-                <p className="mt-2 text-xs text-zinc-500 truncate" title={selectedFile.name}>
-                  📄 {selectedFile.name} ({(selectedFile.size / 1024).toFixed(1)} KB)
-                </p>
-              )}
-              {uploadError && <p className="mt-1 text-xs text-red-500">{uploadError}</p>}
-            </div>
-            <div className="flex items-end gap-2">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm">
+          <div className="bg-white dark:bg-zinc-900 p-6 rounded-2xl shadow-2xl w-full max-w-md border border-zinc-200 dark:border-zinc-800">
+            <h3 className="text-base font-medium text-zinc-900 dark:text-white mb-4">
+              Subir archivo
+            </h3>
+            <input
+              ref={fileInputRef}
+              type="file"
+              onChange={handleFileChange}
+              className="w-full text-xs text-zinc-700 dark:text-zinc-300 file:mr-4 file:py-1.5 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-medium file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 dark:file:bg-zinc-800 dark:file:text-blue-300 dark:hover:file:bg-zinc-700 cursor-pointer"
+            />
+            {selectedFile && (
+              <p className="mt-3 text-xs text-zinc-500 truncate" title={selectedFile.name}>
+                📄 {selectedFile.name} ({(selectedFile.size / 1024).toFixed(1)} KB)
+              </p>
+            )}
+            {uploadError && <p className="mt-2 text-xs text-red-500">{uploadError}</p>}
+            <div className="mt-6 flex justify-end gap-2">
               <button
                 onClick={handleCancelUpload}
-                className="px-3 py-1.5 text-xs rounded border border-zinc-300 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-700 transition-colors"
+                className="px-4 py-2 text-sm rounded-full text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition"
               >
                 Cancelar
               </button>
               <button
-                onClick={() => {
-                  if (fileInputRef.current) fileInputRef.current.click();
-                }}
+                onClick={() => fileInputRef.current?.click()}
                 disabled={!selectedFile}
-                className="px-3 py-1.5 text-xs font-medium rounded bg-blue-600 text-white hover:bg-blue-700 disabled:bg-zinc-300 disabled:cursor-not-allowed transition-colors"
+                className="px-4 py-2 text-sm font-medium rounded-full bg-blue-600 text-white hover:bg-blue-700 disabled:bg-zinc-300 disabled:cursor-not-allowed transition"
               >
                 Subir
               </button>
@@ -424,41 +505,39 @@ export default function FileList({
       )}
 
       {renaming && (
-        <div className="absolute inset-0 flex items-center justify-center bg-zinc-900/60 backdrop-blur-sm z-10">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm">
           <form
             onSubmit={handleRename}
-            className="bg-white dark:bg-zinc-900 p-5 rounded-lg shadow-xl w-full max-w-md border border-zinc-200 dark:border-zinc-800"
+            className="bg-white dark:bg-zinc-900 p-6 rounded-2xl shadow-2xl w-full max-w-md border border-zinc-200 dark:border-zinc-800"
           >
-            <div>
-              <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-2">
-                Renombrar {"\"" + renaming.name + "\""}
-              </label>
-              <input
-                ref={renameInputRef}
-                autoFocus
-                value={renameName}
-                onChange={(e) => {
-                  setRenameName(e.target.value);
-                  setRenameError(null);
-                }}
-                className="w-full px-3 py-2 text-sm border border-zinc-300 dark:border-zinc-700 rounded bg-zinc-50 dark:bg-zinc-800 text-zinc-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
-              />
-              {renameError && (
-                <p className="mt-1 text-xs text-red-500">{renameError}</p>
-              )}
-            </div>
-            <div className="mt-4 flex items-end gap-2">
+            <h3 className="text-base font-medium text-zinc-900 dark:text-white mb-4">
+              Renombrar
+            </h3>
+            <input
+              ref={renameInputRef}
+              autoFocus
+              value={renameName}
+              onChange={(e) => {
+                setRenameName(e.target.value);
+                setRenameError(null);
+              }}
+              className="w-full px-3 py-2.5 text-sm border border-zinc-300 dark:border-zinc-700 rounded-lg bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+            />
+            {renameError && (
+              <p className="mt-2 text-xs text-red-500">{renameError}</p>
+            )}
+            <div className="mt-6 flex justify-end gap-2">
               <button
                 type="button"
                 onClick={handleCancelRename}
-                className="px-3 py-1.5 text-xs rounded border border-zinc-300 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-700 transition-colors"
+                className="px-4 py-2 text-sm rounded-full text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition"
               >
                 Cancelar
               </button>
               <button
                 type="submit"
                 disabled={!renameName.trim()}
-                className="px-3 py-1.5 text-xs font-medium rounded bg-blue-600 text-white hover:bg-blue-700 disabled:bg-zinc-300 disabled:cursor-not-allowed transition-colors"
+                className="px-4 py-2 text-sm font-medium rounded-full bg-blue-600 text-white hover:bg-blue-700 disabled:bg-zinc-300 disabled:cursor-not-allowed transition"
               >
                 Renombrar
               </button>
@@ -468,24 +547,24 @@ export default function FileList({
       )}
 
       {deleting && (
-        <div className="absolute inset-0 flex items-center justify-center bg-zinc-900/60 backdrop-blur-sm z-10">
-          <div className="bg-white dark:bg-zinc-900 p-5 rounded-lg shadow-xl w-full max-w-md border border-zinc-200 dark:border-zinc-800 text-center">
-            <h3 className="text-sm font-medium text-zinc-900 dark:text-white mb-1">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm">
+          <div className="bg-white dark:bg-zinc-900 p-6 rounded-2xl shadow-2xl w-full max-w-md border border-zinc-200 dark:border-zinc-800">
+            <h3 className="text-base font-medium text-zinc-900 dark:text-white mb-2">
               ¿Eliminar {"\"" + deleting.name + "\""}?
             </h3>
-            <p className="text-xs text-zinc-500 dark:text-zinc-400 mb-4">
+            <p className="text-sm text-zinc-500 dark:text-zinc-400">
               Esta acción no se puede deshacer.
             </p>
-            <div className="flex items-center justify-center gap-2">
+            <div className="mt-6 flex justify-end gap-2">
               <button
                 onClick={handleCancelDelete}
-                className="px-3 py-1.5 text-xs rounded border border-zinc-300 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-700 transition-colors"
+                className="px-4 py-2 text-sm rounded-full text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition"
               >
                 Cancelar
               </button>
               <button
                 onClick={handleDelete}
-                className="px-3 py-1.5 text-xs font-medium rounded bg-red-600 text-white hover:bg-red-700 transition-colors"
+                className="px-4 py-2 text-sm font-medium rounded-full bg-red-600 text-white hover:bg-red-700 transition"
               >
                 Eliminar
               </button>
@@ -494,24 +573,14 @@ export default function FileList({
         </div>
       )}
 
-      <div className="flex-1 overflow-y-auto relative">
-        {entries.length === 0 && !loading && !error && (
-          <div className="px-4 py-12 text-center text-zinc-400 text-sm">
-            Sin elementos
-          </div>
-        )}
-        {entries.map((entry) => (
-          <FileItem
-            key={entry.path}
-            entry={entry}
-            onEnter={handleEnter}
-            onSelect={handleSelect}
-            onRename={handleStartRename}
-            onDelete={handleStartDelete}
-            onDownload={handleDownload}
-          />
-        ))}
-      </div>
+      {menu && (
+        <ContextMenu
+          x={menu.x}
+          y={menu.y}
+          items={menuItems}
+          onClose={() => setMenu(null)}
+        />
+      )}
     </div>
   );
 }
