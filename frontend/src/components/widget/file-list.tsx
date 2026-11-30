@@ -6,9 +6,10 @@ import FileItem from "@/components/ui/file-item";
 
 interface FileListProps {
   initialPath?: string;
+  onFileSelect?: (entry: FileEntry) => void;
 }
 
-export default function FileList({ initialPath }: FileListProps) {
+export default function FileList({ initialPath, onFileSelect }: FileListProps) {
   const [entries, setEntries] = useState<FileEntry[]>([]);
   const [currentPath, setCurrentPath] = useState<string>("/");
   const [loading, setLoading] = useState(false);
@@ -31,11 +32,19 @@ export default function FileList({ initialPath }: FileListProps) {
   };
 
   useEffect(() => {
-    load(initialPath);
+    const timeoutId = window.setTimeout(() => {
+      void load(initialPath);
+    }, 0);
+
+    return () => window.clearTimeout(timeoutId);
   }, [initialPath]);
 
   const handleEnter = (entry: FileEntry) => {
     load(entry.path);
+  };
+
+  const handleSelect = (entry: FileEntry) => {
+    onFileSelect?.(entry);
   };
 
   if (error) {
@@ -74,7 +83,12 @@ export default function FileList({ initialPath }: FileListProps) {
           </div>
         )}
         {entries.map((entry) => (
-          <FileItem key={entry.path} entry={entry} onEnter={handleEnter} />
+          <FileItem
+            key={entry.path}
+            entry={entry}
+            onEnter={handleEnter}
+            onSelect={handleSelect}
+          />
         ))}
       </div>
     </div>

@@ -14,7 +14,7 @@ export interface ListResponse {
   entries: FileEntry[];
 }
 
-async function request<T>(input: RequestInfo | URL, init?: RequestInit): Promise<T> {
+async function requestJson<T>(input: RequestInfo | URL, init?: RequestInit): Promise<T> {
   const res = await fetch(input.toString(), {
     ...init,
     headers: {
@@ -36,5 +36,41 @@ export async function listFiles(path?: string): Promise<ListResponse> {
   if (path) {
     url.searchParams.set("path", path);
   }
-  return request<ListResponse>(url);
+  return requestJson<ListResponse>(url);
+}
+
+export async function getFileContent(path: string): Promise<string> {
+  const url = new URL(`${API_BASE_URL}/api/files/content`);
+  url.searchParams.set("path", path);
+
+  const res = await fetch(url.toString());
+  if (!res.ok) {
+    const text = await res.text().catch(() => "");
+    throw new Error(`Error de API ${res.status}: ${text || res.statusText}`);
+  }
+
+  return res.text();
+}
+
+export async function saveFileContent(
+  path: string,
+  content: string,
+  overwrite = true
+): Promise<void> {
+  const url = new URL(`${API_BASE_URL}/api/files/content`);
+  url.searchParams.set("path", path);
+  if (overwrite) {
+    url.searchParams.set("overwrite", "true");
+  }
+
+  const res = await fetch(url.toString(), {
+    method: "PUT",
+    headers: { "Content-Type": "text/plain" },
+    body: content,
+  });
+
+  if (!res.ok) {
+    const text = await res.text().catch(() => "");
+    throw new Error(`Error de API ${res.status}: ${text || res.statusText}`);
+  }
 }
