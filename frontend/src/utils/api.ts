@@ -107,7 +107,6 @@ export async function uploadFile(path: string, file: File): Promise<void> {
   }
 }
 
-/** Renombra un archivo o carpeta en el servidor remoto. */
 export async function renameFile(
   from: string,
   to: string
@@ -127,7 +126,6 @@ export async function renameFile(
   }
 }
 
-/** Elimina un archivo o carpeta del servidor remoto. */
 export async function deleteFile(
   path: string,
   recursive = false
@@ -146,4 +144,29 @@ export async function deleteFile(
     const text = await res.text().catch(() => "");
     throw new Error(`Error de API ${res.status}: ${text || res.statusText}`);
   }
+}
+
+export async function downloadFile(
+  path: string,
+  filename?: string
+): Promise<void> {
+  const url = new URL(`${API_BASE_URL}/api/files/content`);
+  url.searchParams.set("path", path);
+
+  const res = await fetch(url.toString());
+  if (!res.ok) {
+    const text = await res.text().catch(() => "");
+    throw new Error(`Error de API ${res.status}: ${text || res.statusText}`);
+  }
+
+  const blob = await res.blob();
+  const blobUrl = URL.createObjectURL(blob);
+
+  const a = document.createElement("a");
+  a.href = blobUrl;
+  a.download = filename || path.split("/").pop() || "descarga";
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(blobUrl);
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { API_BASE_URL } from "@/utils/api";
+import { API_BASE_URL, downloadFile } from "@/utils/api";
 import { getMediaType } from "@/utils/media";
 
 interface MediaViewerProps {
@@ -68,6 +68,14 @@ export default function MediaViewer({ entry, onClose }: MediaViewerProps) {
           className="text-xs text-zinc-500 hover:text-zinc-900 dark:hover:text-white underline underline-offset-4"
         >
           Abrir en nueva pestaña
+        </button>
+        <button
+          onClick={() => {
+            downloadFile(entry.path, entry.name);
+          }}
+          className="text-xs text-zinc-500 hover:text-zinc-900 dark:hover:text-white underline underline-offset-4 ml-2"
+        >
+          ⬇ Descargar
         </button>
       </footer>
     </div>

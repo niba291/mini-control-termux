@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   createDirectory,
   deleteFile,
+  downloadFile,
   FileEntry,
   ListResponse,
   listFiles,
@@ -102,10 +103,10 @@ export default function FileList({
   );
 
   useEffect(() => {
-    // Si la URL trae ?path= al cargar, usarla como punto de partida
     const params = new URLSearchParams(window.location.search);
     const pathParam = params.get("path");
     if (pathParam && pathParam !== currentPath) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       load(pathParam);
     }
 
@@ -150,7 +151,6 @@ export default function FileList({
     if (parentPath) navigateTo(parentPath);
   };
 
-  /* --- crear carpeta --- */
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     setCreateError(null);
@@ -183,7 +183,6 @@ export default function FileList({
     setCreating(false);
   };
 
-  /* --- subir archivo --- */
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0] ?? null;
     setSelectedFile(file);
@@ -211,7 +210,6 @@ export default function FileList({
     if (fileInputRef.current) fileInputRef.current.value = "";
   };
 
-  /* --- renombrar --- */
   const handleStartRename = (entry: FileEntry) => {
     setRenameName(entry.name);
     setRenameError(null);
@@ -256,7 +254,6 @@ export default function FileList({
     setRenameError(null);
   };
 
-  /* --- eliminar --- */
   const handleStartDelete = (entry: FileEntry) => {
     setDeleting(entry);
   };
@@ -277,6 +274,10 @@ export default function FileList({
 
   const handleCancelDelete = () => {
     setDeleting(null);
+  };
+
+  const handleDownload = (entry: FileEntry) => {
+    downloadFile(entry.path, entry.name);
   };
 
   if (error) {
@@ -336,7 +337,6 @@ export default function FileList({
         </div>
       </div>
 
-      {/* Dialog: Nueva carpeta */}
       {creating && (
         <div className="absolute inset-0 flex items-center justify-center bg-zinc-900/60 backdrop-blur-sm z-10">
           <form
@@ -382,7 +382,6 @@ export default function FileList({
         </div>
       )}
 
-      {/* Dialog: Subir archivo */}
       {uploading && (
         <div className="absolute inset-0 flex items-center justify-center bg-zinc-900/60 backdrop-blur-sm z-10">
           <div className="bg-white dark:bg-zinc-900 p-5 rounded-lg shadow-xl w-full max-w-md border border-zinc-200 dark:border-zinc-800">
@@ -424,7 +423,6 @@ export default function FileList({
         </div>
       )}
 
-      {/* Dialog: Renombrar */}
       {renaming && (
         <div className="absolute inset-0 flex items-center justify-center bg-zinc-900/60 backdrop-blur-sm z-10">
           <form
@@ -469,7 +467,6 @@ export default function FileList({
         </div>
       )}
 
-      {/* Dialog: Eliminar */}
       {deleting && (
         <div className="absolute inset-0 flex items-center justify-center bg-zinc-900/60 backdrop-blur-sm z-10">
           <div className="bg-white dark:bg-zinc-900 p-5 rounded-lg shadow-xl w-full max-w-md border border-zinc-200 dark:border-zinc-800 text-center">
@@ -511,6 +508,7 @@ export default function FileList({
             onSelect={handleSelect}
             onRename={handleStartRename}
             onDelete={handleStartDelete}
+            onDownload={handleDownload}
           />
         ))}
       </div>

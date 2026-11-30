@@ -7,6 +7,7 @@ interface FileItemProps {
   onSelect?: (entry: FileEntry) => void;
   onRename?: (entry: FileEntry) => void;
   onDelete?: (entry: FileEntry) => void;
+  onDownload?: (entry: FileEntry) => void;
 }
 
 export default function FileItem({
@@ -15,6 +16,7 @@ export default function FileItem({
   onSelect,
   onRename,
   onDelete,
+  onDownload,
 }: FileItemProps) {
   const isDir = entry.is_dir;
   const [menuOpen, setMenuOpen] = useState(false);
@@ -28,12 +30,14 @@ export default function FileItem({
     }
   };
 
-  const handleMenu = (action: "rename" | "delete") => {
+  const handleMenu = (action: "rename" | "delete" | "download") => {
     setMenuOpen(false);
     if (action === "rename") {
       onRename?.(entry);
-    } else {
+    } else if (action === "delete") {
       onDelete?.(entry);
+    } else {
+      onDownload?.(entry);
     }
   };
 
@@ -66,7 +70,6 @@ export default function FileItem({
         </span>
       )}
 
-      {/* Menú de acciones */}
       <div className="flex items-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
         <button
           onClick={(e) => {
@@ -95,6 +98,14 @@ export default function FileItem({
                 className="w-full text-left px-3 py-2 text-xs text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20"
               >
                 🗑️ Eliminar
+              </button>
+            )}
+            {onDownload && !isDir && (
+              <button
+                onClick={() => handleMenu("download")}
+                className="w-full text-left px-3 py-2 text-xs text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+              >
+                ⬇️ Descargar
               </button>
             )}
           </div>

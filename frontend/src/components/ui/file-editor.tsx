@@ -1,7 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { getFileContent, saveFileContent } from "@/utils/api";
+import {
+  downloadFile,
+  getFileContent,
+  saveFileContent,
+} from "@/utils/api";
 
 interface FileEditorProps {
   entry: { name: string; path: string };
@@ -124,6 +128,12 @@ export default function FileEditor({ entry, onClose }: FileEditorProps) {
             className="px-3 py-1.5 text-xs font-medium bg-blue-600 hover:bg-blue-700 disabled:bg-zinc-300 disabled:cursor-not-allowed text-white rounded transition-colors"
           >
             {saving ? "Guardando…" : "Guardar"}
+          </button>
+          <button
+            onClick={() => downloadFile(entry.path, entry.name)}
+            className="text-xs text-zinc-500 hover:text-zinc-900 dark:hover:text-white underline underline-offset-4 ml-2"
+          >
+            ⬇ Descargar
           </button>
           <button
             onClick={onClose}
