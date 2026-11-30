@@ -477,6 +477,13 @@ export default function FileList({ path, onNavigate, onFileSelect }: FileListPro
           onDropOnPath={handleDropOnPath}
         />
         <div className="flex items-center gap-2 shrink-0">
+          <span className="text-[11px] text-zinc-500 dark:text-zinc-400 whitespace-nowrap">
+            {filteredEntries.length === entries.length
+              ? `${entries.length} ${
+                  entries.length === 1 ? "elemento" : "elementos"
+                }`
+              : `${filteredEntries.length} de ${entries.length}`}
+          </span>
           {loading && (
             <span className="text-[10px] text-zinc-500 animate-pulse">
               cargando…
