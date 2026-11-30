@@ -1,7 +1,7 @@
 use axum::{
     body::Body,
     extract::{Query, State},
-    http::{header, HeaderValue, StatusCode},
+    http::{HeaderMap, header, HeaderValue, StatusCode},
     response::Response,
     routing::{get, post},
     Json, Router,
@@ -17,7 +17,9 @@ use super::{
         DeleteQuery, DeleteResponse, FileEntry, ListResponse, MkdirResponse, PathQuery,
         RenameQuery, RenameResponse, UploadQuery, UploadResponse,
     },
-    download, list, mkdir, rename, upload,
+    download, list, mkdir,
+    range::{self, RangeSelection},
+    rename, upload,
 };
 
 fn require_query<'a>(value: Option<&'a str>, name: &str) -> Result<&'a str, AppError> {
@@ -51,22 +53,70 @@ async fn list_dir(
 async fn download_file(
     State(state): State<AppState>,
     Query(query): Query<PathQuery>,
+    headers: HeaderMap,
 ) -> Result<Response, AppError> {
     let path = require_query(query.path.as_deref(), "path")?;
 
     let outcome = download::open(state.root(), path).await?;
 
-    let mut response = Response::new(Body::from_stream(ReaderStream::new(outcome.file)));
-    let headers = response.headers_mut();
+    let range_header = headers
+        .get(header::RANGE)
+        .and_then(|value| value.to_str().ok());
 
+    let download::DownloadOutcome {
+        size,
+        content_type,
+        content_disposition,
+        file,
+    } = outcome;
+
+    let (mut response, length) = match range::parse(range_header, size) {
+        RangeSelection::Full => (
+            Response::new(Body::from_stream(ReaderStream::new(file))),
+            Some(size),
+        ),
+        RangeSelection::Partial(byte_range) => {
+            let body = download::seek_and_take(file, byte_range).await?;
+            let mut response = Response::new(Body::from_stream(ReaderStream::new(body)));
+            *response.status_mut() = StatusCode::PARTIAL_CONTENT;
+
+            if let Ok(value) = HeaderValue::from_str(&format!(
+                "bytes {}-{}/{}",
+                byte_range.start, byte_range.end, size
+            )) {
+                response
+                    .headers_mut()
+                    .insert(header::CONTENT_RANGE, value);
+            }
+
+            (response, Some(byte_range.len()))
+        }
+        RangeSelection::Unsatisfiable => {
+            let mut response = Response::new(Body::empty());
+            *response.status_mut() = StatusCode::RANGE_NOT_SATISFIABLE;
+
+            if let Ok(value) = HeaderValue::from_str(&format!("bytes */{size}")) {
+                response
+                    .headers_mut()
+                    .insert(header::CONTENT_RANGE, value);
+            }
+
+            (response, None)
+        }
+    };
+
+    let headers = response.headers_mut();
     headers.insert(
         header::CONTENT_TYPE,
-        HeaderValue::from_static(outcome.content_type),
+        HeaderValue::from_static(content_type),
     );
-    if let Ok(value) = HeaderValue::from_str(&outcome.size.to_string()) {
-        headers.insert(header::CONTENT_LENGTH, value);
+    headers.insert(header::ACCEPT_RANGES, HeaderValue::from_static("bytes"));
+    if let Some(length) = length {
+        if let Ok(value) = HeaderValue::from_str(&length.to_string()) {
+            headers.insert(header::CONTENT_LENGTH, value);
+        }
     }
-    if let Ok(value) = HeaderValue::from_str(&outcome.content_disposition) {
+    if let Ok(value) = HeaderValue::from_str(&content_disposition) {
         headers.insert(header::CONTENT_DISPOSITION, value);
     }
 

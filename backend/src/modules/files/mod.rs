@@ -6,5 +6,6 @@ mod dto;
 mod list;
 mod mkdir;
 mod path;
+mod range;
 mod rename;
 mod upload;

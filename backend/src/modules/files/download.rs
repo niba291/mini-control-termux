@@ -1,10 +1,16 @@
-use std::path::Path;
+use std::{io::SeekFrom, path::Path};
 
-use tokio::fs::{self, File};
+use tokio::{
+    fs::{self, File},
+    io::{AsyncReadExt, AsyncSeekExt, Take},
+};
 
 use crate::core::error::AppError;
 
-use super::path::{io_error, resolve};
+use super::{
+    path::{io_error, resolve},
+    range::ByteRange,
+};
 
 #[derive(Debug)]
 pub struct DownloadOutcome {
@@ -57,6 +63,17 @@ pub async fn open(root: &Path, path: &str) -> Result<DownloadOutcome, AppError> 
         ),
         file,
     })
+}
+
+pub(super) async fn seek_and_take(
+    mut file: File,
+    range: ByteRange,
+) -> Result<Take<File>, AppError> {
+    file.seek(SeekFrom::Start(range.start))
+        .await
+        .map_err(|err| AppError::Internal(format!("failed to seek: {err}")))?;
+
+    Ok(file.take(range.len()))
 }
 
 fn content_type(path: &Path) -> &'static str {
