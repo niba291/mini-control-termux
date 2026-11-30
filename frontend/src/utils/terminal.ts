@@ -7,16 +7,15 @@ export interface ServiceRecord {
   pid: number | null;
   started_at: number;
   status:
-    | { kind: "running" }
-    | { kind: "exited"; code: number | null }
-    | { kind: "failed"; error: string };
+    | { state: "running" }
+    | { state: "exited"; code: number | null }
+    | { state: "failed"; error: string };
 }
 
 export interface LogLine {
   seq: number;
-  timestamp: number;
   stream: "stdout" | "stderr";
-  text: string;
+  line: string;
 }
 
 export interface StartRequest {

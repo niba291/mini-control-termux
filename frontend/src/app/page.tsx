@@ -57,7 +57,11 @@ export default function Home() {
 
         {terminalOpen && (
           <div className="h-[38vh] shrink-0 border-t border-zinc-800 bg-zinc-950 p-3">
-            <Terminal cwd={currentPath} />
+            <Terminal
+              cwd={
+                currentPath && currentPath !== "/" ? currentPath : undefined
+              }
+            />
           </div>
         )}
       </main>
