@@ -65,7 +65,9 @@ export default function Home() {
       {selectedFile && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 md:p-10">
           <div className="w-full max-w-4xl h-full max-h-[85vh] flex">
-            {mediaType === "image" || mediaType === "video" ? (
+            {mediaType === "image" ||
+            mediaType === "video" ||
+            mediaType === "audio" ? (
               <MediaViewer
                 entry={selectedFile}
                 onClose={() => setSelectedFile(null)}
