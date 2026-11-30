@@ -52,6 +52,30 @@ const CODE_EXTENSIONS = new Set([
   ".xml",
 ]);
 
+const DOCUMENT_EXTENSIONS = new Set([
+  ".pdf",
+  ".doc",
+  ".docx",
+  ".txt",
+  ".rtf",
+  ".odt",
+  ".xls",
+  ".xlsx",
+  ".ppt",
+  ".pptx",
+  ".csv",
+]);
+
+export type FileTypeFilter =
+  | "all"
+  | "folder"
+  | "image"
+  | "video"
+  | "audio"
+  | "code"
+  | "document"
+  | "other";
+
 export type MediaType = "image" | "video" | "audio" | "code" | "none";
 
 function getExtension(filename: string) {
@@ -68,6 +92,27 @@ export function getMediaType(filename: string): MediaType {
   return "none";
 }
 
+export function matchesTypeFilter(
+  filename: string,
+  isDir: boolean,
+  filter: FileTypeFilter
+): boolean {
+  if (filter === "all") return true;
+  if (filter === "folder") return isDir;
+  if (isDir) return false;
+
+  const type = getMediaType(filename);
+  if (filter === "image") return type === "image";
+  if (filter === "video") return type === "video";
+  if (filter === "audio") return type === "audio";
+  if (filter === "code") return type === "code";
+
+  const isDocument = DOCUMENT_EXTENSIONS.has(getExtension(filename));
+  if (filter === "document") return isDocument;
+
+  return type === "none" && !isDocument;
+}
+
 export function isImage(filename: string) {
   return getMediaType(filename) === "image";
 }
@@ -76,7 +121,6 @@ export function isVideo(filename: string) {
   return getMediaType(filename) === "video";
 }
 
-/** Devuelve un emoji representativo del archivo o carpeta. */
 export function getFileIcon(filename: string, isDir: boolean): string {
   if (isDir) return "📁";
   const type = getMediaType(filename);
@@ -90,7 +134,6 @@ export function getFileIcon(filename: string, isDir: boolean): string {
   return "📄";
 }
 
-/** Formatea un tamaño en bytes a una cadena legible. */
 export function formatBytes(bytes: number): string {
   if (!bytes || bytes <= 0) return "—";
   const units = ["B", "KB", "MB", "GB", "TB"];
@@ -102,7 +145,6 @@ export function formatBytes(bytes: number): string {
   return `${value.toFixed(exponent === 0 ? 0 : 1)} ${units[exponent]}`;
 }
 
-/** Formatea un timestamp Unix (segundos) a una fecha legible. */
 export function formatDate(timestamp: number | null): string {
   if (!timestamp) return "—";
   const date = new Date(timestamp * 1000);

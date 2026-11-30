@@ -14,6 +14,8 @@ import {
 import FileItem from "@/components/ui/file-item";
 import Breadcrumb from "@/components/ui/breadcrumb";
 import ContextMenu, { MenuItem } from "@/components/ui/context-menu";
+import ViewOptions from "@/components/widget/view-options";
+import { FileTypeFilter, matchesTypeFilter } from "@/utils/media";
 
 interface FileListProps {
   path: string;
@@ -44,6 +46,30 @@ function joinPath(parent: string, name: string) {
   return `${normalized}/${name}`;
 }
 
+const VIEW_OPTIONS_KEY = "mini-control:view-options";
+
+interface StoredViewOptions {
+  showHidden: boolean;
+  typeFilter: FileTypeFilter;
+}
+
+function readStoredViewOptions(): Partial<StoredViewOptions> | null {
+  try {
+    const raw = window.localStorage.getItem(VIEW_OPTIONS_KEY);
+    return raw ? (JSON.parse(raw) as Partial<StoredViewOptions>) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeStoredViewOptions(options: StoredViewOptions) {
+  try {
+    window.localStorage.setItem(VIEW_OPTIONS_KEY, JSON.stringify(options));
+  } catch {
+    return;
+  }
+}
+
 export default function FileList({ path, onNavigate, onFileSelect }: FileListProps) {
   const [entries, setEntries] = useState<FileEntry[]>([]);
   const [loading, setLoading] = useState(false);
@@ -59,6 +85,10 @@ export default function FileList({ path, onNavigate, onFileSelect }: FileListPro
   } | null>(null);
 
   const [clipboard, setClipboard] = useState<FileEntry | null>(null);
+
+  const [showHidden, setShowHidden] = useState(false);
+  const [typeFilter, setTypeFilter] = useState<FileTypeFilter>("all");
+  const [viewOptionsLoaded, setViewOptionsLoaded] = useState(false);
 
   const [creating, setCreating] = useState(false);
   const [folderName, setFolderName] = useState("");
@@ -112,11 +142,34 @@ export default function FileList({ path, onNavigate, onFileSelect }: FileListPro
     }
   }, [creating, uploading, renaming]);
 
+  useEffect(() => {
+    const stored = readStoredViewOptions();
+    if (stored) {
+      if (typeof stored.showHidden === "boolean") {
+        // eslint-disable-next-line react-hooks/set-state-in-effect
+        setShowHidden(stored.showHidden);
+      }
+      if (stored.typeFilter) {
+        setTypeFilter(stored.typeFilter);
+      }
+    }
+    setViewOptionsLoaded(true);
+  }, []);
+
+  useEffect(() => {
+    if (!viewOptionsLoaded) return;
+    writeStoredViewOptions({ showHidden, typeFilter });
+  }, [showHidden, typeFilter, viewOptionsLoaded]);
+
   const filteredEntries = useMemo(() => {
     const q = search.trim().toLowerCase();
-    if (!q) return entries;
-    return entries.filter((entry) => entry.name.toLowerCase().includes(q));
-  }, [entries, search]);
+    return entries.filter((entry) => {
+      if (!showHidden && entry.name.startsWith(".")) return false;
+      if (!matchesTypeFilter(entry.name, entry.is_dir, typeFilter)) return false;
+      if (q && !entry.name.toLowerCase().includes(q)) return false;
+      return true;
+    });
+  }, [entries, search, showHidden, typeFilter]);
 
   const parentPath = getParentPath(path);
 
@@ -366,46 +419,54 @@ export default function FileList({ path, onNavigate, onFileSelect }: FileListPro
           />
         </div>
 
-        <div className="relative ml-auto">
-          <button
-            onClick={() => setNewMenuOpen((open) => !open)}
-            className="flex items-center gap-2 pl-4 pr-5 py-2.5 rounded-full bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 shadow-sm hover:shadow text-sm font-medium text-zinc-700 dark:text-zinc-200 transition"
-          >
-            <span className="text-blue-600 text-lg leading-none">+</span>
-            Nuevo
-          </button>
+        <div className="ml-auto flex items-center gap-2">
+          <ViewOptions
+            showHidden={showHidden}
+            onShowHiddenChange={setShowHidden}
+            typeFilter={typeFilter}
+            onTypeFilterChange={setTypeFilter}
+          />
+          <div className="relative">
+            <button
+              onClick={() => setNewMenuOpen((open) => !open)}
+              className="flex items-center gap-2 pl-4 pr-5 py-2.5 rounded-full bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 shadow-sm hover:shadow text-sm font-medium text-zinc-700 dark:text-zinc-200 transition"
+            >
+              <span className="text-blue-600 text-lg leading-none">+</span>
+              Nuevo
+            </button>
 
-          {newMenuOpen && (
-            <>
-              <div
-                className="fixed inset-0 z-10"
-                onClick={() => setNewMenuOpen(false)}
-              />
-              <div className="absolute right-0 mt-2 w-52 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 shadow-xl py-2 z-20">
-                <button
-                  onClick={() => {
-                    setNewMenuOpen(false);
-                    setCreateError(null);
-                    setCreating(true);
-                  }}
-                  className="w-full flex items-center gap-3 text-left px-4 py-2.5 text-sm text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800"
-                >
-                  📁 Nueva carpeta
-                </button>
-                <button
-                  onClick={() => {
-                    setNewMenuOpen(false);
-                    setUploadError(null);
-                    setSelectedFile(null);
-                    setUploading(true);
-                  }}
-                  className="w-full flex items-center gap-3 text-left px-4 py-2.5 text-sm text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800"
-                >
-                  📤 Subir archivo
-                </button>
-              </div>
-            </>
-          )}
+            {newMenuOpen && (
+              <>
+                <div
+                  className="fixed inset-0 z-10"
+                  onClick={() => setNewMenuOpen(false)}
+                />
+                <div className="absolute right-0 mt-2 w-52 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 shadow-xl py-2 z-20">
+                  <button
+                    onClick={() => {
+                      setNewMenuOpen(false);
+                      setCreateError(null);
+                      setCreating(true);
+                    }}
+                    className="w-full flex items-center gap-3 text-left px-4 py-2.5 text-sm text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                  >
+                    📁 Nueva carpeta
+                  </button>
+                  <button
+                    onClick={() => {
+                      setNewMenuOpen(false);
+                      setUploadError(null);
+                      setSelectedFile(null);
+                      setUploading(true);
+                    }}
+                    className="w-full flex items-center gap-3 text-left px-4 py-2.5 text-sm text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                  >
+                    📤 Subir archivo
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
         </div>
       </div>
 
@@ -481,6 +542,8 @@ export default function FileList({ path, onNavigate, onFileSelect }: FileListPro
               <div className="px-4 py-16 text-center text-zinc-400 text-sm">
                 {search
                   ? `Sin resultados para "${search}"`
+                  : entries.length > 0
+                  ? "Ningún elemento coincide con los filtros de vista"
                   : "Esta carpeta está vacía"}
               </div>
             )}

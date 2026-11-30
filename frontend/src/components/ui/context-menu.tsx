@@ -23,10 +23,10 @@ export default function ContextMenu({ x, y, items, onClose }: ContextMenuProps) 
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setMounted(true);
   }, []);
 
-  // Ajustar la posición para que el menú no se salga de la pantalla
   useLayoutEffect(() => {
     if (!ref.current) return;
     const rect = ref.current.getBoundingClientRect();
@@ -36,7 +36,6 @@ export default function ContextMenu({ x, y, items, onClose }: ContextMenuProps) 
     setPos({ x: Math.max(margin, nx), y: Math.max(margin, ny) });
   }, [x, y]);
 
-  // Cerrar al hacer click fuera o Escape
   useEffect(() => {
     const handlePointerDown = (event: MouseEvent) => {
       if (ref.current && !ref.current.contains(event.target as Node)) {
