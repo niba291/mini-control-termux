@@ -16,6 +16,7 @@ import Breadcrumb from "@/components/ui/breadcrumb";
 import ContextMenu, { MenuItem } from "@/components/ui/context-menu";
 import ViewOptions from "@/components/widget/view-options";
 import { FileTypeFilter, matchesTypeFilter } from "@/utils/media";
+import { TEXT } from "@/config/texts";
 
 interface FileListProps {
   path: string;
@@ -117,7 +118,7 @@ export default function FileList({ path, onNavigate, onFileSelect }: FileListPro
       setEntries(data.entries);
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "Error al cargar los archivos"
+        err instanceof Error ? err.message : TEXT.files.errors.load
       );
     } finally {
       setLoading(false);
@@ -178,11 +179,11 @@ export default function FileList({ path, onNavigate, onFileSelect }: FileListPro
     setCreateError(null);
     const name = folderName.trim();
     if (!name) {
-      setCreateError("El nombre no puede estar vacío");
+      setCreateError(TEXT.files.errors.emptyName);
       return;
     }
     if (/[\\/:*?"<>|]/.test(name)) {
-      setCreateError("El nombre contiene caracteres no permitidos");
+      setCreateError(TEXT.files.errors.invalidName);
       return;
     }
 
@@ -194,7 +195,7 @@ export default function FileList({ path, onNavigate, onFileSelect }: FileListPro
       await load(path);
     } catch (err) {
       setCreateError(
-        err instanceof Error ? err.message : "Error al crear la carpeta"
+        err instanceof Error ? err.message : TEXT.files.errors.create
       );
     }
   };
@@ -220,7 +221,7 @@ export default function FileList({ path, onNavigate, onFileSelect }: FileListPro
       await load(path);
     } catch (err) {
       setUploadError(
-        err instanceof Error ? err.message : "Error al subir el archivo"
+        err instanceof Error ? err.message : TEXT.error.uploadFile
       );
     }
   };
@@ -245,11 +246,11 @@ export default function FileList({ path, onNavigate, onFileSelect }: FileListPro
 
     const newName = renameName.trim();
     if (!newName) {
-      setRenameError("El nombre no puede estar vacío");
+      setRenameError(TEXT.files.errors.emptyName);
       return;
     }
     if (/[\\/:*?"<>|]/.test(newName)) {
-      setRenameError("El nombre contiene caracteres no permitidos");
+      setRenameError(TEXT.files.errors.invalidName);
       return;
     }
     if (newName === renaming.name) {
@@ -264,7 +265,7 @@ export default function FileList({ path, onNavigate, onFileSelect }: FileListPro
       setRenameName("");
       await load(path);
     } catch (err) {
-      setRenameError(err instanceof Error ? err.message : "Error al renombrar");
+      setRenameError(err instanceof Error ? err.message : TEXT.files.errors.rename);
     }
   };
 
@@ -287,7 +288,7 @@ export default function FileList({ path, onNavigate, onFileSelect }: FileListPro
     } catch (err) {
       setDeleting(null);
       setError(
-        err instanceof Error ? err.message : "Error al eliminar el elemento"
+        err instanceof Error ? err.message : TEXT.error.deleteElement
       );
     }
   };
@@ -326,7 +327,7 @@ export default function FileList({ path, onNavigate, onFileSelect }: FileListPro
       return true;
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "Error al mover el elemento"
+        err instanceof Error ? err.message : TEXT.error.moveElement
       );
       return false;
     }
@@ -353,23 +354,23 @@ export default function FileList({ path, onNavigate, onFileSelect }: FileListPro
           ? []
           : [
               {
-                label: "Descargar",
+                label: TEXT.action.download,
                 icon: "⬇️",
                 onClick: () => handleDownload(menu.entry!),
               },
             ]),
         {
-          label: "Cortar",
+          label: TEXT.action.cut,
           icon: "✂️",
           onClick: () => setClipboard(menu.entry!),
         },
         {
-          label: "Renombrar",
+          label: TEXT.action.rename,
           icon: "✏️",
           onClick: () => handleStartRename(menu.entry!),
         },
         {
-          label: "Eliminar",
+          label: TEXT.action.delete,
           icon: "🗑️",
           danger: true,
           onClick: () => handleStartDelete(menu.entry!),
@@ -379,14 +380,14 @@ export default function FileList({ path, onNavigate, onFileSelect }: FileListPro
         ...(clipboard
           ? [
               {
-                label: `Pegar "${clipboard.name}"`,
+                label: TEXT.files.pasteName(clipboard.name),
                 icon: "📋",
                 onClick: handlePaste,
               },
             ]
           : []),
         {
-          label: "Nueva carpeta",
+          label: TEXT.action.newFolder,
           icon: "📁",
           onClick: () => {
             setCreateError(null);
@@ -394,7 +395,7 @@ export default function FileList({ path, onNavigate, onFileSelect }: FileListPro
           },
         },
         {
-          label: "Subir archivo",
+          label: TEXT.action.uploadFile,
           icon: "📤",
           onClick: () => {
             setUploadError(null);
@@ -414,7 +415,7 @@ export default function FileList({ path, onNavigate, onFileSelect }: FileListPro
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Buscar en Mi unidad"
+            placeholder={TEXT.placeholder.search}
             className="w-full pl-10 pr-4 py-2.5 rounded-full bg-zinc-100 dark:bg-zinc-800 text-sm text-zinc-800 dark:text-zinc-200 placeholder-zinc-500 outline-none focus:bg-white dark:focus:bg-zinc-900 focus:ring-2 focus:ring-blue-500/40 border border-transparent focus:border-blue-500/40 transition"
           />
         </div>
@@ -432,7 +433,7 @@ export default function FileList({ path, onNavigate, onFileSelect }: FileListPro
               className="flex items-center gap-2 pl-4 pr-5 py-2.5 rounded-full bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 shadow-sm hover:shadow text-sm font-medium text-zinc-700 dark:text-zinc-200 transition"
             >
               <span className="text-blue-600 text-lg leading-none">+</span>
-              Nuevo
+              {TEXT.button.new}
             </button>
 
             {newMenuOpen && (
@@ -450,7 +451,7 @@ export default function FileList({ path, onNavigate, onFileSelect }: FileListPro
                     }}
                     className="w-full flex items-center gap-3 text-left px-4 py-2.5 text-sm text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800"
                   >
-                    📁 Nueva carpeta
+                    📁 {TEXT.button.newFolder}
                   </button>
                   <button
                     onClick={() => {
@@ -461,7 +462,7 @@ export default function FileList({ path, onNavigate, onFileSelect }: FileListPro
                     }}
                     className="w-full flex items-center gap-3 text-left px-4 py-2.5 text-sm text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800"
                   >
-                    📤 Subir archivo
+                    📤 {TEXT.button.uploadFile}
                   </button>
                 </div>
               </>
@@ -494,7 +495,7 @@ export default function FileList({ path, onNavigate, onFileSelect }: FileListPro
             disabled={!parentPath || loading}
             className="px-3 py-1.5 text-xs font-medium rounded-full border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 disabled:opacity-40 disabled:cursor-not-allowed transition"
           >
-            ⬆ Subir nivel
+            ⬆ {TEXT.button.upLevel}
           </button>
         </div>
       </div>
@@ -522,7 +523,7 @@ export default function FileList({ path, onNavigate, onFileSelect }: FileListPro
               onClick={() => load(path)}
               className="mt-3 text-xs underline underline-offset-4 hover:text-red-700 dark:hover:text-red-300"
             >
-              Reintentar
+              {TEXT.button.retry}
             </button>
           </div>
         ) : (
@@ -539,9 +540,9 @@ export default function FileList({ path, onNavigate, onFileSelect }: FileListPro
             }}
           >
             <div className="grid grid-cols-[1fr_110px_150px_40px] gap-4 px-4 py-2.5 border-b border-zinc-200 dark:border-zinc-800 text-[11px] font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
-              <span>Nombre</span>
-              <span>Tamaño</span>
-              <span>Modificado</span>
+              <span>{TEXT.label.name}</span>
+              <span>{TEXT.label.size}</span>
+              <span>{TEXT.label.modified}</span>
               <span></span>
             </div>
 
@@ -550,8 +551,8 @@ export default function FileList({ path, onNavigate, onFileSelect }: FileListPro
                 {search
                   ? `Sin resultados para "${search}"`
                   : entries.length > 0
-                  ? "Ningún elemento coincide con los filtros de vista"
-                  : "Esta carpeta está vacía"}
+                  ? TEXT.message.noMatchingElements
+                  : TEXT.message.emptyFolder}
               </div>
             )}
 
@@ -577,7 +578,7 @@ export default function FileList({ path, onNavigate, onFileSelect }: FileListPro
             className="bg-white dark:bg-zinc-900 p-6 rounded-2xl shadow-2xl w-full max-w-md border border-zinc-200 dark:border-zinc-800"
           >
             <h3 className="text-base font-medium text-zinc-900 dark:text-white mb-4">
-              Nueva carpeta
+              {TEXT.modal.newFolder}
             </h3>
             <input
               ref={folderInputRef}
@@ -587,7 +588,7 @@ export default function FileList({ path, onNavigate, onFileSelect }: FileListPro
                 setFolderName(e.target.value);
                 setCreateError(null);
               }}
-              placeholder="Nombre de la carpeta"
+              placeholder={TEXT.placeholder.folderName}
               className="w-full px-3 py-2.5 text-sm border border-zinc-300 dark:border-zinc-700 rounded-lg bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
             />
             {createError && (
@@ -599,14 +600,14 @@ export default function FileList({ path, onNavigate, onFileSelect }: FileListPro
                 onClick={handleCancelCreate}
                 className="px-4 py-2 text-sm rounded-full text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition"
               >
-                Cancelar
+                {TEXT.button.cancel}
               </button>
               <button
                 type="submit"
                 disabled={!folderName.trim()}
                 className="px-4 py-2 text-sm font-medium rounded-full bg-blue-600 text-white hover:bg-blue-700 disabled:bg-zinc-300 disabled:cursor-not-allowed transition"
               >
-                Crear
+                {TEXT.button.create}
               </button>
             </div>
           </form>
@@ -617,7 +618,7 @@ export default function FileList({ path, onNavigate, onFileSelect }: FileListPro
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm">
           <div className="bg-white dark:bg-zinc-900 p-6 rounded-2xl shadow-2xl w-full max-w-md border border-zinc-200 dark:border-zinc-800">
             <h3 className="text-base font-medium text-zinc-900 dark:text-white mb-4">
-              Subir archivo
+              {TEXT.modal.uploadFile}
             </h3>
             <input
               ref={fileInputRef}
@@ -636,14 +637,14 @@ export default function FileList({ path, onNavigate, onFileSelect }: FileListPro
                 onClick={handleCancelUpload}
                 className="px-4 py-2 text-sm rounded-full text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition"
               >
-                Cancelar
+                {TEXT.button.cancel}
               </button>
               <button
                 onClick={() => fileInputRef.current?.click()}
                 disabled={!selectedFile}
                 className="px-4 py-2 text-sm font-medium rounded-full bg-blue-600 text-white hover:bg-blue-700 disabled:bg-zinc-300 disabled:cursor-not-allowed transition"
               >
-                Subir
+                {TEXT.button.upload}
               </button>
             </div>
           </div>
@@ -657,7 +658,7 @@ export default function FileList({ path, onNavigate, onFileSelect }: FileListPro
             className="bg-white dark:bg-zinc-900 p-6 rounded-2xl shadow-2xl w-full max-w-md border border-zinc-200 dark:border-zinc-800"
           >
             <h3 className="text-base font-medium text-zinc-900 dark:text-white mb-4">
-              Renombrar
+              {TEXT.modal.rename}
             </h3>
             <input
               ref={renameInputRef}
@@ -678,14 +679,14 @@ export default function FileList({ path, onNavigate, onFileSelect }: FileListPro
                 onClick={handleCancelRename}
                 className="px-4 py-2 text-sm rounded-full text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition"
               >
-                Cancelar
+                {TEXT.button.cancel}
               </button>
               <button
                 type="submit"
                 disabled={!renameName.trim()}
                 className="px-4 py-2 text-sm font-medium rounded-full bg-blue-600 text-white hover:bg-blue-700 disabled:bg-zinc-300 disabled:cursor-not-allowed transition"
               >
-                Renombrar
+                {TEXT.button.rename}
               </button>
             </div>
           </form>
@@ -696,23 +697,23 @@ export default function FileList({ path, onNavigate, onFileSelect }: FileListPro
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm">
           <div className="bg-white dark:bg-zinc-900 p-6 rounded-2xl shadow-2xl w-full max-w-md border border-zinc-200 dark:border-zinc-800">
             <h3 className="text-base font-medium text-zinc-900 dark:text-white mb-2">
-              ¿Eliminar {"\"" + deleting.name + "\""}?
+              {TEXT.modal.confirmDelete(deleting.name)}
             </h3>
             <p className="text-sm text-zinc-500 dark:text-zinc-400">
-              Esta acción no se puede deshacer.
+              {TEXT.message.cannotUndo}
             </p>
             <div className="mt-6 flex justify-end gap-2">
               <button
                 onClick={handleCancelDelete}
                 className="px-4 py-2 text-sm rounded-full text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition"
               >
-                Cancelar
+                {TEXT.button.cancel}
               </button>
               <button
                 onClick={handleDelete}
                 className="px-4 py-2 text-sm font-medium rounded-full bg-red-600 text-white hover:bg-red-700 transition"
               >
-                Eliminar
+                {TEXT.button.delete}
               </button>
             </div>
           </div>

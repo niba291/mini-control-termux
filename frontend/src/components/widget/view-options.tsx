@@ -2,16 +2,17 @@
 
 import { useEffect, useRef, useState } from "react";
 import { FileTypeFilter } from "@/utils/media";
+import { TEXT } from "@/config/texts";
 
 const FILTERS: { value: FileTypeFilter; label: string; icon: string }[] = [
-  { value: "all", label: "Todos", icon: "🗂️" },
-  { value: "folder", label: "Carpetas", icon: "📁" },
-  { value: "image", label: "Imágenes", icon: "🖼️" },
-  { value: "video", label: "Videos", icon: "🎬" },
-  { value: "audio", label: "Audio", icon: "🎵" },
-  { value: "document", label: "Documentos", icon: "📕" },
-  { value: "code", label: "Código", icon: "📜" },
-  { value: "other", label: "Otros", icon: "📄" },
+  { value: "all", label: TEXT.viewOptions.filters.all, icon: "🗂️" },
+  { value: "folder", label: TEXT.viewOptions.filters.folder, icon: "📁" },
+  { value: "image", label: TEXT.viewOptions.filters.image, icon: "🖼️" },
+  { value: "video", label: TEXT.viewOptions.filters.video, icon: "🎬" },
+  { value: "audio", label: TEXT.viewOptions.filters.audio, icon: "🎵" },
+  { value: "document", label: TEXT.viewOptions.filters.document, icon: "📕" },
+  { value: "code", label: TEXT.viewOptions.filters.code, icon: "📜" },
+  { value: "other", label: TEXT.viewOptions.filters.other, icon: "📄" },
 ];
 
 interface ViewOptionsProps {
@@ -68,7 +69,7 @@ export default function ViewOptions({
         }`}
       >
         <span className="text-base leading-none">⚙️</span>
-        Vista
+        {TEXT.viewOptions.title}
         {active && (
           <span className="w-1.5 h-1.5 rounded-full bg-blue-600 dark:bg-blue-400" />
         )}
@@ -79,12 +80,13 @@ export default function ViewOptions({
           <div className="flex items-center justify-between gap-3 px-4 py-2.5">
             <div className="min-w-0">
               <p className="text-sm text-zinc-800 dark:text-zinc-200">
-                Mostrar ocultos
+                {TEXT.viewOptions.showHidden}
               </p>
               <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
-                Archivos y carpetas que empiezan por «.»
+                {TEXT.viewOptions.hiddenHint}
               </p>
             </div>
+
             <button
               role="switch"
               aria-checked={showHidden}
@@ -106,7 +108,7 @@ export default function ViewOptions({
           <div className="my-1 border-t border-zinc-100 dark:border-zinc-800" />
 
           <p className="px-4 pt-1.5 pb-1 text-[11px] font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
-            Tipo de archivo
+            {TEXT.viewOptions.fileType}
           </p>
 
           <div className="px-2 pb-1">
@@ -141,7 +143,7 @@ export default function ViewOptions({
                   }}
                   className="w-full text-left px-2.5 py-2 rounded-lg text-sm text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
                 >
-                  ↺ Restablecer vista
+                  {TEXT.viewOptions.reset}
                 </button>
               </div>
             </>

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { FileEntry } from "@/utils/api";
+import { TEXT } from "@/config/texts";
 
 interface BreadcrumbItem {
   name: string;
@@ -63,7 +64,7 @@ export default function Breadcrumb({
         )}`}
       >
         <span className="text-[11px]">🏠</span>
-        <span className="font-medium">Mi unidad</span>
+        <span className="font-medium">{TEXT.sidebar.drive}</span>
       </button>
 
       {items.map((item, i) => {

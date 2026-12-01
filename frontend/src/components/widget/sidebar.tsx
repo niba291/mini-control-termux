@@ -1,5 +1,7 @@
 "use client";
 
+import { TEXT } from "@/config/texts";
+
 interface SidebarProps {
   currentPath: string;
   onNavigate: (path: string) => void;
@@ -19,7 +21,7 @@ export default function Sidebar({
     <aside className="hidden md:flex w-60 shrink-0 flex-col bg-white dark:bg-zinc-950 border-r border-zinc-200 dark:border-zinc-800">
       <div className="flex items-center gap-2.5 px-5 h-16 shrink-0">
         <span className="font-semibold text-zinc-800 dark:text-zinc-100 text-[15px]">
-          Panel
+          {TEXT.sidebar.panel}
         </span>
       </div>
 
@@ -33,7 +35,7 @@ export default function Sidebar({
           }`}
         >
           <span className="text-base leading-none">🗂️</span>
-          Mi unidad
+          {TEXT.sidebar.drive}
         </button>
 
         <button
@@ -45,7 +47,7 @@ export default function Sidebar({
           }`}
         >
           <span className="text-base leading-none">⌨️</span>
-          Terminal
+          {TEXT.common.terminal}
         </button>
       </nav>
 
@@ -53,10 +55,10 @@ export default function Sidebar({
 
       <div className="px-5 py-1">
         <p className="text-[11px] font-semibold uppercase tracking-wide text-zinc-400">
-          Almacenamiento
+          {TEXT.sidebar.storage}
         </p>
         <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
-          Servidor remoto
+          {TEXT.sidebar.remoteServer}
         </p>
       </div>
 

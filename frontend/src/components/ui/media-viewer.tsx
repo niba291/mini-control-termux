@@ -2,6 +2,7 @@
 
 import { API_BASE_URL, downloadFile } from "@/utils/api";
 import { getMediaType } from "@/utils/media";
+import { TEXT } from "@/config/texts";
 
 interface MediaViewerProps {
   entry: { name: string; path: string };
@@ -32,7 +33,7 @@ export default function MediaViewer({ entry, onClose }: MediaViewerProps) {
           onClick={onClose}
           className="text-xs text-zinc-500 hover:text-zinc-900 dark:hover:text-white"
         >
-          Cerrar
+          {TEXT.common.close}
         </button>
       </header>
 
@@ -72,13 +73,13 @@ export default function MediaViewer({ entry, onClose }: MediaViewerProps) {
             onClick={() => window.open(contentUrl, "_blank")}
             className="text-xs text-zinc-500 hover:text-zinc-900 dark:hover:text-white underline underline-offset-4"
           >
-            Abrir en nueva pestaña
+            {TEXT.media.openNewTab}
           </button>
           <button
             onClick={() => downloadFile(entry.path, entry.name)}
             className="text-xs text-zinc-500 hover:text-zinc-900 dark:hover:text-white underline underline-offset-4"
           >
-            ⬇ Descargar
+            ⬇ {TEXT.common.download}
           </button>
         </div>
       </footer>

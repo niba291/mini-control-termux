@@ -27,12 +27,13 @@ import {
   SavedCommand,
   writeSavedCommands,
 } from "@/utils/saved-commands";
+import { TEXT } from "@/config/texts";
 
 interface TerminalProps {
   cwd?: string;
 }
 
-const PROMPT = "user@mini-control:~$ ";
+const PROMPT = TEXT.terminal.prompt;
 const HISTORY_KEY = "mini-control:terminal-history";
 const MAX_HISTORY = 100;
 const MAX_RECONNECTS = 3;
@@ -265,7 +266,7 @@ export default function Terminal({ cwd }: TerminalProps) {
           id: `saved-${item.id}`,
           value: item.name,
           label: item.name,
-          hint: "comando guardado",
+          hint: TEXT.terminal.savedCommandHint,
           icon: "★",
           savedCommandId: item.id,
         }));
@@ -576,7 +577,7 @@ export default function Terminal({ cwd }: TerminalProps) {
         const message =
           err instanceof Error
             ? err.message
-            : "No se pudo cambiar de carpeta";
+            : TEXT.terminal.cdError;
         setCommands((prev) =>
           prev.map((item) =>
             item.id === entryId
@@ -622,7 +623,7 @@ export default function Terminal({ cwd }: TerminalProps) {
       setActiveService(service);
     } catch (err) {
       const message =
-        err instanceof Error ? err.message : "Error al iniciar el comando";
+        err instanceof Error ? err.message : TEXT.terminal.startError;
       setCommands((prev) =>
         prev.map((item) =>
           item.id === entryId
@@ -665,7 +666,7 @@ export default function Terminal({ cwd }: TerminalProps) {
       await stopService(serviceName);
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "Error al detener el comando"
+        err instanceof Error ? err.message : TEXT.terminal.stopError
       );
     }
   };
@@ -716,11 +717,11 @@ export default function Terminal({ cwd }: TerminalProps) {
     const command = saving.command.trim();
 
     if (!name) {
-      setSaveError("El nombre no puede estar vacío");
+      setSaveError(TEXT.terminal.errors.emptyName);
       return;
     }
     if (!command) {
-      setSaveError("El comando no puede estar vacío");
+      setSaveError(TEXT.terminal.errors.emptyCommand);
       return;
     }
 
@@ -730,7 +731,7 @@ export default function Terminal({ cwd }: TerminalProps) {
         item.name.toLowerCase() === name.toLowerCase()
     );
     if (duplicate) {
-      setSaveError("Ya existe un comando guardado con ese nombre");
+      setSaveError(TEXT.terminal.errors.duplicateName);
       return;
     }
 
@@ -774,9 +775,7 @@ export default function Terminal({ cwd }: TerminalProps) {
 
   const handleRunSaved = async (item: SavedCommand) => {
     if (activeService) {
-      setError(
-        "Hay un comando en ejecución. Espera a que termine o pulsa Ctrl+C."
-      );
+      setError(TEXT.terminal.runningWarning);
       return;
     }
     requestSavedCommand(item, "run");
@@ -965,7 +964,7 @@ export default function Terminal({ cwd }: TerminalProps) {
                 activeService ? "bg-green-400 animate-pulse" : "bg-zinc-600"
               }`}
             />
-            {activeService ? "en ejecución" : "listo"}
+            {activeService ? TEXT.terminal.runningStatus : TEXT.terminal.readyStatus}
           </span>
           {error && (
             <span className="text-[11px] text-red-400 truncate max-w-55">
@@ -1159,7 +1158,7 @@ export default function Terminal({ cwd }: TerminalProps) {
                                 ▶
                               </button>
                               <button
-                                title="Usar en la entrada"
+                                title={TEXT.terminal.useInInput}
                                 onClick={() => handleUseSaved(item)}
                                 className="px-1.5 py-1 rounded text-[11px] text-zinc-400 hover:bg-zinc-800"
                               >
@@ -1255,7 +1254,7 @@ export default function Terminal({ cwd }: TerminalProps) {
 
               {cmd.status === "failed" && cmd.logs.length === 0 && (
                 <div className="ml-5 text-[12px] text-red-400">
-                  {cmd.errorMessage || "No se pudo iniciar el comando."}
+                  {cmd.errorMessage || TEXT.terminal.noCommandStarted}
                 </div>
               )}
 
@@ -1331,11 +1330,11 @@ export default function Terminal({ cwd }: TerminalProps) {
           disabled={!!activeService}
           placeholder={
             activeService
-              ? "Comando en ejecución…"
-              : "Escribe un comando… (Tab autocompleta)"
+              ? TEXT.terminal.commandRunningPlaceholder
+              : TEXT.terminal.commandPlaceholder
           }
           className="flex-1 min-w-0 bg-transparent text-zinc-200 outline-none placeholder-zinc-600 text-sm disabled:opacity-60"
-          aria-label="Comando"
+          aria-label={TEXT.terminal.commandLabel}
           autoComplete="off"
           spellCheck={false}
         />
@@ -1365,7 +1364,7 @@ export default function Terminal({ cwd }: TerminalProps) {
             >
               <div className="mb-4 flex items-center justify-between gap-3">
                 <h2 id="saved-command-title" className="text-sm font-medium text-zinc-100">
-                  {saving.id ? "Editar comando" : "Guardar comando"}
+                  {saving.id ? TEXT.terminal.editTitle : TEXT.terminal.saveTitle}
                 </h2>
                 <button
                   type="button"
@@ -1482,8 +1481,8 @@ export default function Terminal({ cwd }: TerminalProps) {
                   className="text-sm font-medium text-zinc-100"
                 >
                   {parameterizing.action === "run"
-                    ? "Completar comando"
-                    : "Completar para usar"}
+                    ? TEXT.terminal.run
+                    : TEXT.terminal.useCommand}
                 </h2>
                 <button
                   type="button"
