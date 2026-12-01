@@ -41,35 +41,23 @@ impl Config {
         Ok(Self { addr, root, root_prefix })
     }
 
-    // Devuelve el path visible para el usuario final.
-    // - Si root_prefix está definido, el path se muestra relativo al prefix
-    //   (ej. prefix="/" deja los paths empezando por "/").
-    // - Si no, el path es relativo a root (también empezando típicamente por "/").
-    // - La validación de seguridad siempre usa root (canonical real), nunca el prefix.
     pub fn visible_path(&self, real_path: &Path) -> PathBuf {
         let root_str = self.root.to_string_lossy().to_string();
         let real_str = real_path.to_string_lossy().to_string();
 
-        // Si el path real no empieza por root, devolverlo tal cual.
         if !real_str.starts_with(&root_str) {
             return real_path.to_path_buf();
         }
 
-        // Quitamos el root del path real.
         let after_root = &real_str[root_str.len()..];
 
         if let Some(prefix) = &self.root_prefix {
-            // Prefix definido: mostramos after_root prefijado con el prefix.
-            // Quitamos leading '/' de after_root.
             let relative = after_root.strip_prefix('/').unwrap_or(after_root);
             PathBuf::from(prefix.join(relative))
         } else {
-            // Sin prefix: devolver after_root empezando por "/".
-            // Si after_root está vacío o es ".", devolvemos "/".
             if after_root.is_empty() || after_root == "." {
                 return PathBuf::from("/");
             }
-            // Devolvemos "/" + after_root (quitando leading '/' si había).
             let clean = after_root.strip_prefix('/').unwrap_or(after_root);
             PathBuf::from("/").join(clean)
         }
