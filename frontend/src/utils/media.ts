@@ -150,9 +150,13 @@ export function formatBytes(bytes: number): string {
 export function formatDate(timestamp: number | null): string {
   if (!timestamp) return "—";
   const date = new Date(timestamp * 1000);
-  return date.toLocaleDateString(ENV.locale, {
+  return date.toLocaleString(ENV.locale, {
     day: "2-digit",
     month: "short",
     year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hourCycle: "h23",
   });
 }

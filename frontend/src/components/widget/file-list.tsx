@@ -300,7 +300,7 @@ export default function FileList({ path, onNavigate, onFileSelect }: FileListPro
               }
             }}
           >
-            <div className="grid grid-cols-[1fr_110px_150px_40px] gap-4 px-4 py-2.5 border-b border-border">
+            <div className="grid grid-cols-[1fr_110px_190px_40px] gap-4 px-4 py-2.5 border-b border-border">
               <SectionLabel as="span">{TEXT.label.name}</SectionLabel>
               <SectionLabel as="span">{TEXT.label.size}</SectionLabel>
               <SectionLabel as="span">{TEXT.label.modified}</SectionLabel>

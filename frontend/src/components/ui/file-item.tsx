@@ -97,7 +97,7 @@ export default function FileItem({
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
       className={cn(
-        "grid grid-cols-[1fr_110px_150px_40px] gap-4 px-4 py-2.5 items-center border-b border-border-subtle last:border-0 hover:bg-surface-hover cursor-pointer transition-colors group",
+        "grid grid-cols-[1fr_110px_190px_40px] gap-4 px-4 py-2.5 items-center border-b border-border-subtle last:border-0 hover:bg-surface-hover cursor-pointer transition-colors group",
         (isDragging || isCut) && "opacity-50",
         isDropTarget && "ring-2 ring-inset ring-primary bg-primary-soft"
       )}
