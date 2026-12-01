@@ -91,7 +91,10 @@ export default function FileList({ path, onNavigate, onFileSelect }: FileListPro
   const { sortedEntries, sort, toggleSort } = useFileSort(filteredEntries);
   const navigableMedia = sortedEntries.filter((entry) => {
     const type = getMediaType(entry.name);
-    return !entry.is_dir && (type === "image" || type === "video");
+    return (
+      !entry.is_dir &&
+      (type === "image" || type === "video" || type === "audio")
+    );
   });
   const {
     clipboard,
@@ -492,7 +495,7 @@ export default function FileList({ path, onNavigate, onFileSelect }: FileListPro
         }
       >
         <Input
-          ref={uploadFolderInputRef}
+          ref={folderInputRef}
           autoFocus
           value={folderName}
           onChange={(e) => {

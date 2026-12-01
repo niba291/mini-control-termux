@@ -30,7 +30,7 @@ export default function MediaViewer({
   const mediaIndex = entries.findIndex((media) => media.path === entry.path);
   const previousEntry = mediaIndex > 0 ? entries[mediaIndex - 1] : null;
   const nextEntry = mediaIndex >= 0 ? entries[mediaIndex + 1] : null;
-  const canNavigate = type === "image" || type === "video";
+  const canNavigate = type === "image" || type === "video" || type === "audio";
   const contentUrl = `${API_BASE_URL}/api/files/content?path=${encodeURIComponent(
     entry.path
   )}`;
