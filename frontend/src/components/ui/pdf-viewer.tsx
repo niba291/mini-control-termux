@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Document, Page, pdfjs } from "react-pdf";
 import Button from "@/components/ui/button";
 import { TEXT } from "@/config/texts";
@@ -48,13 +48,35 @@ export default function PdfViewer({ fileUrl, fileName }: PdfViewerProps) {
     return () => observer.disconnect();
   }, []);
 
-  const updateState = (changes: Partial<Omit<PdfState, "fileUrl">>) => {
-    setPdfState((current) => ({
-      ...(current.fileUrl === fileUrl ? current : state),
-      ...changes,
-      fileUrl,
-    }));
-  };
+  const updateState = useCallback(
+    (changes: Partial<Omit<PdfState, "fileUrl">>) => {
+      setPdfState((current) => {
+        const base = current.fileUrl === fileUrl
+          ? current
+          : { fileUrl, page: 1, pageCount: 0, zoom: 1, error: false };
+
+        return { ...base, ...changes, fileUrl };
+      });
+    },
+    [fileUrl]
+  );
+
+  const handleDocumentLoad = useCallback(
+    ({ numPages }: { numPages: number }) => {
+      setPdfState((current) =>
+        current.fileUrl === fileUrl
+          ? { ...current, pageCount: numPages, error: false }
+          : {
+              fileUrl,
+              page: 1,
+              pageCount: numPages,
+              zoom: 1,
+              error: false,
+            }
+      );
+    },
+    [fileUrl]
+  );
 
   const changePage = (page: number) => {
     updateState({ page: Math.min(state.pageCount, Math.max(1, page)) });
@@ -153,9 +175,7 @@ export default function PdfViewer({ fileUrl, fileName }: PdfViewerProps) {
                 {TEXT.media.pdfLoadError}
               </div>
             }
-            onLoadSuccess={({ numPages }) =>
-              updateState({ pageCount: numPages, page: 1, error: false })
-            }
+            onLoadSuccess={handleDocumentLoad}
             onLoadError={() => updateState({ error: true })}
           >
             <Page

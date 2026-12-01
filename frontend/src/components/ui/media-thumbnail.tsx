@@ -111,7 +111,7 @@ export default function MediaThumbnail({
       ref={thumbnailRef}
       className={
         size === "grid"
-          ? "relative flex aspect-[4/3] w-full shrink-0 items-center justify-center overflow-hidden rounded-sm bg-surface-active"
+          ? "relative flex aspect-4/3 w-full shrink-0 items-center justify-center overflow-hidden rounded-sm bg-surface-active"
           : "relative flex h-11 w-14 shrink-0 items-center justify-center overflow-hidden rounded-sm bg-surface-active"
       }
     >
