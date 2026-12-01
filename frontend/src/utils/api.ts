@@ -15,6 +15,26 @@ export interface ListResponse {
   entries: FileEntry[];
 }
 
+export interface SystemInfo {
+  hostname: string;
+  os: string;
+  arch: string;
+  kernel: string;
+  cpu_count: number;
+  uptime_seconds?: number;
+  load_average?: [number, number, number];
+  memory?: {
+    total_bytes: number;
+    available_bytes: number;
+    used_bytes: number;
+  };
+  battery?: {
+    capacity_percent: number;
+    status?: string;
+  };
+  temperature_celsius?: number;
+}
+
 export interface UploadProgress {
   loaded: number;
   total: number;
@@ -44,6 +64,12 @@ export async function listFiles(path?: string): Promise<ListResponse> {
     url.searchParams.set("path", path);
   }
   return requestJson<ListResponse>(url);
+}
+
+export async function getSystemInfo(): Promise<SystemInfo> {
+  return requestJson<SystemInfo>(`${API_BASE_URL}/api/system/info`, {
+    cache: "no-store",
+  });
 }
 
 export async function getFileContent(path: string): Promise<string> {

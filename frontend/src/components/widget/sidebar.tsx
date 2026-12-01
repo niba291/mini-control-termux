@@ -4,6 +4,8 @@ import { TEXT } from "@/config/texts";
 import { ENV } from "@/config/env";
 import ListItem from "@/components/ui/list-item";
 import SectionLabel from "@/components/ui/section-label";
+import { useSystemInfo } from "@/hooks/use-system-info";
+import { formatBytes } from "@/utils/media";
 
 interface SidebarProps {
   currentPath: string;
@@ -19,6 +21,15 @@ export default function Sidebar({
   onToggleTerminal,
 }: SidebarProps) {
   const atRoot = currentPath === ENV.initialPath;
+  const { info, error } = useSystemInfo();
+  const memoryUsage = info?.memory
+    ? Math.min(
+        100,
+        Math.round(
+          (info.memory.used_bytes / Math.max(info.memory.total_bytes, 1)) * 100
+        )
+      )
+    : null;
 
   return (
     <aside className="hidden md:flex w-60 shrink-0 flex-col bg-sidebar border-r border-border">
@@ -56,7 +67,46 @@ export default function Sidebar({
 
       <div className="px-5 py-1">
         <SectionLabel tone="subtle">{TEXT.sidebar.storage}</SectionLabel>
-        <p className="mt-1 text-xs text-muted">{TEXT.sidebar.remoteServer}</p>
+        {info ? (
+          <div className="mt-3 space-y-3 text-xs">
+            <div className="min-w-0">
+              <p className="truncate font-medium text-foreground" title={info.hostname}>
+                {info.hostname}
+              </p>
+              <p className="mt-0.5 truncate text-muted" title={`${info.os} ${info.arch}`}>
+                {info.os} · {info.arch} · {info.cpu_count} CPU
+              </p>
+            </div>
+
+            {info.memory && memoryUsage !== null && (
+              <div>
+                <div className="mb-1 flex items-center justify-between gap-2 text-muted">
+                  <span>{TEXT.sidebar.memory}</span>
+                  <span>
+                    {formatBytes(info.memory.used_bytes)} / {formatBytes(info.memory.total_bytes)}
+                  </span>
+                </div>
+                <div
+                  className="h-1.5 overflow-hidden rounded-full bg-surface-active"
+                  role="progressbar"
+                  aria-label={TEXT.sidebar.memory}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={memoryUsage}
+                >
+                  <div
+                    className="h-full rounded-full bg-primary-solid"
+                    style={{ width: `${memoryUsage}%` }}
+                  />
+                </div>
+              </div>
+            )}
+          </div>
+        ) : (
+          <p className="mt-1 text-xs text-muted">
+            {error ? TEXT.sidebar.systemUnavailable : TEXT.sidebar.loadingSystem}
+          </p>
+        )}
       </div>
 
       <div className="mt-auto px-5 py-4">

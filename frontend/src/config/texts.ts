@@ -77,6 +77,9 @@ export const TEXT = {
     drive: "Mi unidad",
     storage: "Almacenamiento",
     remoteServer: "Servidor remoto",
+    memory: "RAM",
+    loadingSystem: "Cargando sistema…",
+    systemUnavailable: "Información no disponible",
   },
   viewOptions: {
     title: "Vista",
