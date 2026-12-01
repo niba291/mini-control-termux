@@ -1,16 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {
-  createDirectory,
-  deleteFile,
-  downloadFile,
-  FileEntry,
-  ListResponse,
-  listFiles,
-  renameFile,
-  uploadFile,
-} from "@/utils/api";
+import { useMemo, useState } from "react";
+import { downloadFile, FileEntry } from "@/utils/api";
 import FileItem from "@/components/ui/file-item";
 import Breadcrumb from "@/components/ui/breadcrumb";
 import ContextMenu, { MenuItem } from "@/components/ui/context-menu";
@@ -23,9 +14,16 @@ import Input from "@/components/ui/input";
 import ListItem from "@/components/ui/list-item";
 import MenuPanel from "@/components/ui/menu-panel";
 import SectionLabel from "@/components/ui/section-label";
-import { FileTypeFilter, formatBytes, matchesTypeFilter } from "@/utils/media";
+import { formatBytes } from "@/utils/media";
 import { TEXT } from "@/config/texts";
-import { ENV } from "@/config/env";
+import { buildBreadcrumbs, getParentPath } from "@/utils/paths";
+import { useFileListing } from "@/hooks/use-file-listing";
+import { useFileViewOptions } from "@/hooks/use-file-view-options";
+import { useFileSearch } from "@/hooks/use-file-search";
+import { useFileUploads } from "@/hooks/use-file-uploads";
+import { useFileActions } from "@/hooks/use-file-actions";
+import { useFileMove } from "@/hooks/use-file-move";
+import { useContextMenu } from "@/hooks/use-context-menu";
 
 interface FileListProps {
   path: string;
@@ -33,407 +31,78 @@ interface FileListProps {
   onFileSelect: (entry: FileEntry) => void;
 }
 
-function buildBreadcrumbs(currentPath: string) {
-  const parts = currentPath.split("/").filter(Boolean);
-  const items: { name: string; path: string }[] = [];
-  let acc = "";
-  for (const part of parts) {
-    acc = acc ? `${acc}/${part}` : `/${part}`;
-    items.push({ name: part, path: acc });
-  }
-  return items;
-}
-
-function getParentPath(path: string): string | null {
-  const normalized = (path || "/").replace(/\/+$/, "") || "/";
-  if (normalized === "/") return null;
-  const parent = normalized.split("/").slice(0, -1).join("/") || "/";
-  return parent;
-}
-
-function joinPath(parent: string, name: string) {
-  const normalized = (parent || "/").replace(/\/+$/, "");
-  return `${normalized}/${name}`;
-}
-
-const VIEW_OPTIONS_KEY = `${ENV.storagePrefix}:view-options`;
-
-interface StoredViewOptions {
-  showHidden: boolean;
-  typeFilter: FileTypeFilter;
-}
-
-interface UploadJob {
-  id: string;
-  name: string;
-  size: number;
-  progress: number;
-  loaded: number;
-  status: "uploading" | "completed" | "failed";
-  error?: string;
-}
-
-function readStoredViewOptions(): Partial<StoredViewOptions> | null {
-  try {
-    const raw = window.localStorage.getItem(VIEW_OPTIONS_KEY);
-    return raw ? (JSON.parse(raw) as Partial<StoredViewOptions>) : null;
-  } catch {
-    return null;
-  }
-}
-
-function writeStoredViewOptions(options: StoredViewOptions) {
-  try {
-    window.localStorage.setItem(VIEW_OPTIONS_KEY, JSON.stringify(options));
-  } catch {
-    return;
-  }
-}
-
 export default function FileList({ path, onNavigate, onFileSelect }: FileListProps) {
-  const [entries, setEntries] = useState<FileEntry[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [search, setSearch] = useState("");
+  const { entries, loading, error, setError, reload } = useFileListing(path);
+  const { showHidden, setShowHidden, typeFilter, setTypeFilter } =
+    useFileViewOptions();
+  const { search, setSearch, filteredEntries } = useFileSearch({
+    entries,
+    path,
+    showHidden,
+    typeFilter,
+  });
+  const {
+    clipboard,
+    setClipboard,
+    handleDropEntry,
+    handleDropOnPath,
+    handlePaste,
+  } = useFileMove({ path, reload, onError: setError });
+  const {
+    menu,
+    openForEntry: openEntryMenu,
+    openAt: openBackgroundMenu,
+    close: closeMenu,
+  } = useContextMenu<FileEntry>();
+  const {
+    uploading,
+    uploadJobs,
+    dragOverFiles,
+    selectedFile,
+    uploadError,
+    fileInputRef,
+    handleFileChange,
+    handleUpload,
+    handleCancelUpload,
+    openUploadDialog,
+    clearFinishedUploads,
+    handleFileDragEnter,
+    handleFileDragLeave,
+    handleFileDragOver,
+    handleFileDrop,
+  } = useFileUploads(path, reload);
+  const {
+    creating,
+    folderName,
+    setFolderName,
+    createError,
+    setCreateError,
+    folderInputRef,
+    openCreate,
+    handleCreate,
+    handleCancelCreate,
+    renaming,
+    renameName,
+    setRenameName,
+    renameError,
+    setRenameError,
+    renameInputRef,
+    openRename: handleStartRename,
+    handleRename,
+    handleCancelRename,
+    deleting,
+    openDelete: handleStartDelete,
+    handleDelete,
+    handleCancelDelete,
+  } = useFileActions({ path, reload, onError: setError });
 
   const [newMenuOpen, setNewMenuOpen] = useState(false);
 
-  const [menu, setMenu] = useState<{
-    x: number;
-    y: number;
-    entry?: FileEntry;
-  } | null>(null);
-
-  const [clipboard, setClipboard] = useState<FileEntry | null>(null);
-
-  const [showHidden, setShowHidden] = useState(ENV.showHidden);
-  const [typeFilter, setTypeFilter] = useState<FileTypeFilter>(ENV.typeFilter);
-  const [viewOptionsLoaded, setViewOptionsLoaded] = useState(false);
-
-  const [creating, setCreating] = useState(false);
-  const [folderName, setFolderName] = useState("");
-  const [createError, setCreateError] = useState<string | null>(null);
-  const folderInputRef = useRef<HTMLInputElement>(null);
-
-  const [uploading, setUploading] = useState(false);
-  const [uploadJobs, setUploadJobs] = useState<UploadJob[]>([]);
-  const [dragOverFiles, setDragOverFiles] = useState(false);
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const [uploadError, setUploadError] = useState<string | null>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
-
-  const [renaming, setRenaming] = useState<FileEntry | null>(null);
-  const [renameName, setRenameName] = useState("");
-  const [renameError, setRenameError] = useState<string | null>(null);
-  const renameInputRef = useRef<HTMLInputElement>(null);
-
-  const [deleting, setDeleting] = useState<FileEntry | null>(null);
-
   const breadcrumbs = useMemo(() => buildBreadcrumbs(path), [path]);
-
-  const load = useCallback(async (p: string) => {
-    setLoading(true);
-    setError(null);
-    try {
-      const data: ListResponse = await listFiles(p);
-      setEntries(data.entries);
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : TEXT.files.errors.load
-      );
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    load(path);
-    setSearch("");
-  }, [path, load]);
-
-  useEffect(() => {
-    if (creating && folderInputRef.current) {
-      folderInputRef.current.focus();
-    }
-    if (uploading && fileInputRef.current) {
-      fileInputRef.current.click();
-    }
-    if (renaming && renameInputRef.current) {
-      renameInputRef.current.focus();
-    }
-  }, [creating, uploading, renaming]);
-
-  useEffect(() => {
-    const stored = readStoredViewOptions();
-    if (stored) {
-      if (typeof stored.showHidden === "boolean") {
-        setShowHidden(stored.showHidden);
-      }
-      if (stored.typeFilter) {
-        setTypeFilter(stored.typeFilter);
-      }
-    }
-    setViewOptionsLoaded(true);
-  }, []);
-
-  useEffect(() => {
-    if (!viewOptionsLoaded) return;
-    writeStoredViewOptions({ showHidden, typeFilter });
-  }, [showHidden, typeFilter, viewOptionsLoaded]);
-
-  const filteredEntries = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return entries.filter((entry) => {
-      if (!showHidden && entry.name.startsWith(".")) return false;
-      if (!matchesTypeFilter(entry.name, entry.is_dir, typeFilter)) return false;
-      if (q && !entry.name.toLowerCase().includes(q)) return false;
-      return true;
-    });
-  }, [entries, search, showHidden, typeFilter]);
-
   const parentPath = getParentPath(path);
-
-  const handleCreate = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setCreateError(null);
-    const name = folderName.trim();
-    if (!name) {
-      setCreateError(TEXT.files.errors.emptyName);
-      return;
-    }
-    if (/[\\/:*?"<>|]/.test(name)) {
-      setCreateError(TEXT.files.errors.invalidName);
-      return;
-    }
-
-    const targetPath = joinPath(path, name);
-    try {
-      await createDirectory(targetPath);
-      setFolderName("");
-      setCreating(false);
-      await load(path);
-    } catch (err) {
-      setCreateError(
-        err instanceof Error ? err.message : TEXT.files.errors.create
-      );
-    }
-  };
-
-  const handleCancelCreate = () => {
-    setFolderName("");
-    setCreateError(null);
-    setCreating(false);
-  };
-
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0] ?? null;
-    setSelectedFile(file);
-    setUploadError(null);
-  };
-
-  const uploadFilesInBackground = async (files: File[]) => {
-    if (files.length === 0) return;
-
-    const jobs: UploadJob[] = files.map((file) => ({
-      id: `${Date.now()}-${Math.random().toString(36).slice(2)}-${file.name}`,
-      name: file.name,
-      size: file.size,
-      progress: 0,
-      loaded: 0,
-      status: "uploading" as const,
-    }));
-
-    for (let index = 0; index < jobs.length; index += 1) {
-      const job = jobs[index];
-      const file = files[index];
-      const targetPath = joinPath(path, file.name);
-
-      try {
-        await uploadFile(targetPath, file, (progress) => {
-          setUploadJobs((current) =>
-            current.map((item) =>
-              item.id === job.id
-                ? { ...item, progress: progress.percent, loaded: progress.loaded }
-                : item
-            )
-          );
-        });
-
-        setUploadJobs((current) =>
-          current.map((item) =>
-            item.id === job.id
-              ? { ...item, progress: 100, loaded: item.size, status: "completed" }
-              : item
-          )
-        );
-        await load(path);
-      } catch (err) {
-        setUploadJobs((current) =>
-          current.map((item) =>
-            item.id === job.id
-              ? {
-                  ...item,
-                  status: "failed",
-                  error: err instanceof Error ? err.message : TEXT.error.uploadFile,
-                }
-              : item
-          )
-        );
-      }
-    }
-
-    setUploading(false);
-  };
-
-  const handleUpload = () => {
-    if (!selectedFile) return;
-    const file = selectedFile;
-    setSelectedFile(null);
-    setUploading(false);
-    void uploadFilesInBackground([file]);
-  };
-
-  const handleCancelUpload = () => {
-    setSelectedFile(null);
-    setUploadError(null);
-    setUploading(false);
-    if (fileInputRef.current) fileInputRef.current.value = "";
-  };
-
-  const handleStartRename = (entry: FileEntry) => {
-    setRenameName(entry.name);
-    setRenameError(null);
-    setRenaming(entry);
-  };
-
-  const handleRename = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setRenameError(null);
-    if (!renaming) return;
-
-    const newName = renameName.trim();
-    if (!newName) {
-      setRenameError(TEXT.files.errors.emptyName);
-      return;
-    }
-    if (/[\\/:*?"<>|]/.test(newName)) {
-      setRenameError(TEXT.files.errors.invalidName);
-      return;
-    }
-    if (newName === renaming.name) {
-      setRenaming(null);
-      return;
-    }
-
-    const targetPath = joinPath(path, newName);
-    try {
-      await renameFile(renaming.path, targetPath);
-      setRenaming(null);
-      setRenameName("");
-      await load(path);
-    } catch (err) {
-      setRenameError(err instanceof Error ? err.message : TEXT.files.errors.rename);
-    }
-  };
-
-  const handleCancelRename = () => {
-    setRenaming(null);
-    setRenameName("");
-    setRenameError(null);
-  };
-
-  const handleStartDelete = (entry: FileEntry) => {
-    setDeleting(entry);
-  };
-
-  const handleDelete = async () => {
-    if (!deleting) return;
-    try {
-      await deleteFile(deleting.path, deleting.is_dir);
-      setDeleting(null);
-      await load(path);
-    } catch (err) {
-      setDeleting(null);
-      setError(
-        err instanceof Error ? err.message : TEXT.error.deleteElement
-      );
-    }
-  };
-
-  const handleCancelDelete = () => {
-    setDeleting(null);
-  };
 
   const handleDownload = (entry: FileEntry) => {
     downloadFile(entry.path, entry.name);
-  };
-
-  const openEntryMenu = (entry: FileEntry, x: number, y: number) => {
-    setMenu({ x, y, entry });
-  };
-
-  const openBackgroundMenu = (x: number, y: number) => {
-    setMenu({ x, y });
-  };
-
-  const isSameOrInside = (targetPath: string, sourcePath: string) =>
-    targetPath === sourcePath || targetPath.startsWith(`${sourcePath}/`);
-
-  const moveEntryTo = async (
-    source: FileEntry,
-    targetDirPath: string
-  ): Promise<boolean> => {
-
-    if (getParentPath(source.path) === targetDirPath) return false;
-    if (source.is_dir && isSameOrInside(targetDirPath, source.path)) return false;
-
-    const targetPath = joinPath(targetDirPath, source.name);
-    try {
-      await renameFile(source.path, targetPath);
-      await load(path);
-      return true;
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : TEXT.error.moveElement
-      );
-      return false;
-    }
-  };
-
-  const handleDropEntry = (source: FileEntry, target: FileEntry) => {
-    if (!target.is_dir) return;
-    moveEntryTo(source, target.path);
-  };
-
-  const handleDropOnPath = (source: FileEntry, targetPath: string) => {
-    moveEntryTo(source, targetPath);
-  };
-
-  const handlePaste = async () => {
-    if (!clipboard) return;
-    const moved = await moveEntryTo(clipboard, path);
-    if (moved) setClipboard(null);
-  };
-
-  const handleFileDragEnter = (event: React.DragEvent) => {
-    if (!Array.from(event.dataTransfer.types).includes("Files")) return;
-    event.preventDefault();
-  };
-
-  const handleFileDragLeave = (event: React.DragEvent) => {
-    if (event.currentTarget === event.target) setDragOverFiles(false);
-  };
-
-  const handleFileDragOver = (event: React.DragEvent) => {
-    if (!Array.from(event.dataTransfer.types).includes("Files")) return;
-    event.preventDefault();
-    event.dataTransfer.dropEffect = "copy";
-  };
-
-  const handleFileDrop = (event: React.DragEvent) => {
-    event.preventDefault();
-    const files = Array.from(event.dataTransfer.files);
-    if (files.length > 0) void uploadFilesInBackground(files);
   };
 
   const menuItems: MenuItem[] = menu?.entry
@@ -478,17 +147,14 @@ export default function FileList({ path, onNavigate, onFileSelect }: FileListPro
           label: TEXT.action.newFolder,
           icon: "📁",
           onClick: () => {
-            setCreateError(null);
-            setCreating(true);
+            openCreate();
           },
         },
         {
           label: TEXT.action.uploadFile,
           icon: "📤",
           onClick: () => {
-            setUploadError(null);
-            setSelectedFile(null);
-            setUploading(true);
+            openUploadDialog();
           },
         },
       ];
@@ -548,8 +214,7 @@ export default function FileList({ path, onNavigate, onFileSelect }: FileListPro
                     leading={<span className="leading-none">📁</span>}
                     onClick={() => {
                       setNewMenuOpen(false);
-                      setCreateError(null);
-                      setCreating(true);
+                      openCreate();
                     }}
                   >
                     {TEXT.button.newFolder}
@@ -559,9 +224,7 @@ export default function FileList({ path, onNavigate, onFileSelect }: FileListPro
                     leading={<span className="leading-none">📤</span>}
                     onClick={() => {
                       setNewMenuOpen(false);
-                      setUploadError(null);
-                      setSelectedFile(null);
-                      setUploading(true);
+                      openUploadDialog();
                     }}
                   >
                     {TEXT.button.uploadFile}
@@ -623,7 +286,7 @@ export default function FileList({ path, onNavigate, onFileSelect }: FileListPro
 
       <div className="flex-1 overflow-auto px-6 py-4">
         {error ? (
-          <ErrorState message={error} onRetry={() => load(path)} />
+          <ErrorState message={error} onRetry={reload} />
         ) : (
           <div
             className="rounded-xl border border-border bg-surface overflow-hidden"
@@ -830,7 +493,7 @@ export default function FileList({ path, onNavigate, onFileSelect }: FileListPro
               variant="ghost"
               size="none"
               className="text-xs"
-              onClick={() => setUploadJobs((jobs) => jobs.filter((job) => job.status === "uploading"))}
+              onClick={clearFinishedUploads}
             >
               {TEXT.message.clearUploads}
             </Button>
@@ -865,7 +528,7 @@ export default function FileList({ path, onNavigate, onFileSelect }: FileListPro
           x={menu.x}
           y={menu.y}
           items={menuItems}
-          onClose={() => setMenu(null)}
+          onClose={closeMenu}
         />
       )}
     </div>
