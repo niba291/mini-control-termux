@@ -13,6 +13,7 @@ interface MediaViewerProps {
 
 export default function MediaViewer({ entry, onClose }: MediaViewerProps) {
   const type = getMediaType(entry.name);
+  const isVideo = type === "video";
   const contentUrl = `${API_BASE_URL}/api/files/content?path=${encodeURIComponent(
     entry.path
   )}`;
@@ -22,12 +23,19 @@ export default function MediaViewer({ entry, onClose }: MediaViewerProps) {
       title={entry.name}
       path={entry.path}
       icon={type === "video" ? "🎬" : type === "audio" ? "🎵" : "🖼️"}
+      className={isVideo ? "border-0 rounded-none bg-transparent shadow-none" : undefined}
+      headerClassName={isVideo ? "bg-transparent" : undefined}
+      footerClassName={isVideo ? "bg-transparent" : undefined}
       actions={
         <Button variant="ghost" size="xs" onClick={onClose}>
           {TEXT.common.close}
         </Button>
       }
-      bodyClassName="bg-terminal-bg flex items-center justify-center p-4 overflow-auto"
+      bodyClassName={
+        isVideo
+          ? "bg-black flex items-center justify-center overflow-hidden"
+          : "bg-terminal-bg flex items-center justify-center p-4 overflow-auto"
+      }
       footer={
         <>
           <span className="font-mono text-muted capitalize">{type}</span>
@@ -73,7 +81,7 @@ export default function MediaViewer({ entry, onClose }: MediaViewerProps) {
           controls
           preload="metadata"
           src={contentUrl}
-          className="max-w-full max-h-full rounded-md text-primary-foreground"
+          className="max-w-full max-h-full text-primary-foreground"
         />
       )}
     </ViewerPanel>

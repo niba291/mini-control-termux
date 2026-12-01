@@ -13,6 +13,7 @@ interface ViewerPanelProps {
   className?: string;
   headerClassName?: string;
   bodyClassName?: string;
+  footerClassName?: string;
 }
 
 export default function ViewerPanel({
@@ -25,6 +26,7 @@ export default function ViewerPanel({
   className,
   headerClassName,
   bodyClassName,
+  footerClassName,
 }: ViewerPanelProps) {
   return (
     <div
@@ -54,7 +56,12 @@ export default function ViewerPanel({
         {children}
       </div>
       {footer && (
-        <footer className="px-4 py-2 border-t border-border bg-surface-muted flex justify-between items-center text-xs">
+        <footer
+          className={cn(
+            "px-4 py-2 border-t border-border bg-surface-muted flex justify-between items-center text-xs",
+            footerClassName
+          )}
+        >
           {footer}
         </footer>
       )}
