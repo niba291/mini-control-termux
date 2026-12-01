@@ -1,10 +1,12 @@
+use std::path::Path;
+
 use axum::{
+    Json, Router,
     body::Body,
     extract::{Query, State},
-    http::{HeaderMap, header, HeaderValue, StatusCode},
+    http::{HeaderMap, HeaderValue, StatusCode, header},
     response::Response,
     routing::{get, post},
-    Json, Router,
 };
 use futures_util::TryStreamExt;
 use tokio_util::io::ReaderStream;
@@ -12,12 +14,12 @@ use tokio_util::io::ReaderStream;
 use crate::{core::error::AppError, state::AppState};
 
 use super::{
-    delete,
+    delete, download,
     dto::{
         DeleteQuery, DeleteResponse, FileEntry, ListResponse, MkdirResponse, PathQuery,
         RenameQuery, RenameResponse, UploadQuery, UploadResponse,
     },
-    download, list, mkdir,
+    list, mkdir,
     range::{self, RangeSelection},
     rename, upload,
 };
@@ -38,15 +40,40 @@ fn parse_bool(value: Option<&str>, name: &str) -> Result<bool, AppError> {
     }
 }
 
+fn visible_path(state: &AppState, path: &str) -> Result<String, AppError> {
+    state
+        .resolve_visible_path(path)
+        .map(|path| path.to_string_lossy().into_owned())
+}
+
 async fn list_dir(
     State(state): State<AppState>,
     Query(query): Query<PathQuery>,
 ) -> Result<Json<ListResponse>, AppError> {
-    let outcome = list::list(state.root(), query.path.as_deref()).await?;
+    let requested = query
+        .path
+        .as_deref()
+        .map(|path| visible_path(&state, path))
+        .transpose()?;
+    let outcome = list::list(state.root(), requested.as_deref()).await?;
 
     Ok(Json(ListResponse {
-        path: outcome.path,
-        entries: outcome.entries.into_iter().map(FileEntry::from).collect(),
+        path: state
+            .visible_path(Path::new(&outcome.path))
+            .to_string_lossy()
+            .into_owned(),
+        entries: outcome
+            .entries
+            .into_iter()
+            .map(|entry| {
+                let mut entry = FileEntry::from(entry);
+                entry.path = state
+                    .visible_path(Path::new(&entry.path))
+                    .to_string_lossy()
+                    .into_owned();
+                entry
+            })
+            .collect(),
     }))
 }
 
@@ -57,7 +84,8 @@ async fn download_file(
 ) -> Result<Response, AppError> {
     let path = require_query(query.path.as_deref(), "path")?;
 
-    let outcome = download::open(state.root(), path).await?;
+    let path = visible_path(&state, path)?;
+    let outcome = download::open(state.root(), &path).await?;
 
     let range_header = headers
         .get(header::RANGE)
@@ -130,10 +158,11 @@ async fn upload_file(
 ) -> Result<(StatusCode, Json<UploadResponse>), AppError> {
     let path = require_query(query.path.as_deref(), "path")?;
     let overwrite = parse_bool(query.overwrite.as_deref(), "overwrite")?;
+    let path = visible_path(&state, path)?;
 
     let outcome = upload::upload(
         state.root(),
-        path,
+        &path,
         overwrite,
         body.into_data_stream().map_err(std::io::Error::other),
     )
@@ -146,7 +175,10 @@ async fn upload_file(
             StatusCode::CREATED
         },
         Json(UploadResponse {
-            path: outcome.path,
+            path: state
+                .visible_path(Path::new(&outcome.path))
+                .to_string_lossy()
+                .into_owned(),
             size: outcome.size,
             overwritten: outcome.overwritten,
         }),
@@ -158,13 +190,17 @@ async fn make_dir(
     Query(query): Query<PathQuery>,
 ) -> Result<(StatusCode, Json<MkdirResponse>), AppError> {
     let path = require_query(query.path.as_deref(), "path")?;
+    let path = visible_path(&state, path)?;
 
-    let outcome = mkdir::mkdir(state.root(), path).await?;
+    let outcome = mkdir::mkdir(state.root(), &path).await?;
 
     Ok((
         StatusCode::CREATED,
         Json(MkdirResponse {
-            path: outcome.path,
+            path: state
+                .visible_path(Path::new(&outcome.path))
+                .to_string_lossy()
+                .into_owned(),
         }),
     ))
 }
@@ -175,12 +211,20 @@ async fn rename_entry(
 ) -> Result<Json<RenameResponse>, AppError> {
     let from = require_query(query.from.as_deref(), "from")?;
     let to = require_query(query.to.as_deref(), "to")?;
+    let from = visible_path(&state, from)?;
+    let to = visible_path(&state, to)?;
 
-    let outcome = rename::rename(state.root(), from, to).await?;
+    let outcome = rename::rename(state.root(), &from, &to).await?;
 
     Ok(Json(RenameResponse {
-        from: outcome.from,
-        to: outcome.to,
+        from: state
+            .visible_path(Path::new(&outcome.from))
+            .to_string_lossy()
+            .into_owned(),
+        to: state
+            .visible_path(Path::new(&outcome.to))
+            .to_string_lossy()
+            .into_owned(),
     }))
 }
 
@@ -190,11 +234,15 @@ async fn delete_entry(
 ) -> Result<Json<DeleteResponse>, AppError> {
     let path = require_query(query.path.as_deref(), "path")?;
     let recursive = parse_bool(query.recursive.as_deref(), "recursive")?;
+    let path = visible_path(&state, path)?;
 
-    let outcome = delete::delete(state.root(), path, recursive).await?;
+    let outcome = delete::delete(state.root(), &path, recursive).await?;
 
     Ok(Json(DeleteResponse {
-        path: outcome.path,
+        path: state
+            .visible_path(Path::new(&outcome.path))
+            .to_string_lossy()
+            .into_owned(),
         recursive: outcome.recursive,
     }))
 }

@@ -6,24 +6,35 @@ use std::{
 
 use tokio::sync::Mutex;
 
-use crate::core::services::ServiceRecord;
+use crate::{
+    config::Config,
+    core::{error::AppError, services::ServiceRecord},
+};
 
 #[derive(Clone)]
 pub struct AppState {
-    root: Arc<PathBuf>,
+    config: Arc<Config>,
     services: Arc<Mutex<HashMap<String, ServiceRecord>>>,
 }
 
 impl AppState {
-    pub fn new(root: PathBuf) -> Self {
+    pub fn new(config: Config) -> Self {
         Self {
-            root: Arc::new(root),
+            config: Arc::new(config),
             services: Arc::new(Mutex::new(HashMap::new())),
         }
     }
 
     pub fn root(&self) -> &Path {
-        &self.root
+        &self.config.root
+    }
+
+    pub fn visible_path(&self, path: &Path) -> PathBuf {
+        self.config.visible_path(path)
+    }
+
+    pub fn resolve_visible_path(&self, path: &str) -> Result<PathBuf, AppError> {
+        self.config.resolve_visible_path(path)
     }
 
     pub fn services(&self) -> &Arc<Mutex<HashMap<String, ServiceRecord>>> {
