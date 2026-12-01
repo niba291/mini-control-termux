@@ -146,6 +146,11 @@ export const TEXT = {
   editor: {
     readError: "Error al leer el archivo",
     saveError: "Error al guardar el archivo",
+    fileInformation: "Información del archivo",
+    fileName: "Nombre",
+    fileFormat: "Formato",
+    fileLocation: "Ubicación",
+    unknownFormat: "Sin extensión",
   },
   media: {
     openNewTab: "Abrir en nueva pestaña",

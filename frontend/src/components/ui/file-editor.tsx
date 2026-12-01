@@ -1,19 +1,17 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import {
-  downloadFile,
-  getFileContent,
-  saveFileContent,
-} from "@/utils/api";
+import { downloadFile, FileEntry, getFileContent, saveFileContent } from "@/utils/api";
+import { formatBytes, formatDate } from "@/utils/media";
 import { TEXT } from "@/config/texts";
 import Button from "@/components/ui/button";
+import Dialog from "@/components/ui/dialog";
 import ErrorState from "@/components/ui/error-state";
 import Textarea from "@/components/ui/textarea";
 import ViewerPanel from "@/components/ui/viewer-panel";
 
 interface FileEditorProps {
-  entry: { name: string; path: string };
+  entry: Pick<FileEntry, "name" | "path" | "size" | "modified">;
   onClose: () => void;
 }
 
@@ -24,6 +22,55 @@ export default function FileEditor({ entry, onClose }: FileEditorProps) {
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [metadataOpen, setMetadataOpen] = useState(false);
+  const extension = entry.name.includes(".")
+    ? entry.name.split(".").pop()?.toUpperCase() ?? ""
+    : TEXT.editor.unknownFormat;
+
+  const metadataDialog = (
+    <Dialog
+      open={metadataOpen}
+      title={TEXT.editor.fileInformation}
+      onClose={() => setMetadataOpen(false)}
+      closeOnEscape
+      actions={
+        <Button
+          variant="primary"
+          size="sm"
+          onClick={() => setMetadataOpen(false)}
+        >
+          {TEXT.common.close}
+        </Button>
+      }
+    >
+      <dl className="space-y-3 text-sm">
+        <div>
+          <dt className="text-xs text-muted">{TEXT.editor.fileName}</dt>
+          <dd className="break-all text-foreground">{entry.name}</dd>
+        </div>
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <dt className="text-xs text-muted">{TEXT.editor.fileFormat}</dt>
+            <dd className="text-foreground">{extension}</dd>
+          </div>
+          <div>
+            <dt className="text-xs text-muted">{TEXT.label.size}</dt>
+            <dd className="text-foreground">{formatBytes(entry.size)}</dd>
+          </div>
+        </div>
+        <div>
+          <dt className="text-xs text-muted">{TEXT.label.modified}</dt>
+          <dd className="text-foreground">{formatDate(entry.modified)}</dd>
+        </div>
+        <div>
+          <dt className="text-xs text-muted">{TEXT.editor.fileLocation}</dt>
+          <dd className="break-all font-mono text-xs text-foreground">
+            {entry.path}
+          </dd>
+        </div>
+      </dl>
+    </Dialog>
+  );
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -68,81 +115,107 @@ export default function FileEditor({ entry, onClose }: FileEditorProps) {
 
   if (error) {
     return (
-      <ViewerPanel
-        title={entry.name}
-        path={entry.path}
-        actions={
-          <Button variant="ghost" size="xs" onClick={onClose}>
-            {TEXT.common.close}
-          </Button>
-        }
-        bodyClassName="overflow-y-auto"
-      >
-        <ErrorState message={error} onRetry={load} />
-      </ViewerPanel>
+      <>
+        <ViewerPanel
+          title={entry.name}
+          path={entry.path}
+          actions={
+            <div className="flex items-center gap-2">
+              <Button
+                variant="ghost"
+                size="xs"
+                onClick={() => setMetadataOpen(true)}
+                aria-label={TEXT.editor.fileInformation}
+                title={TEXT.editor.fileInformation}
+              >
+                ⓘ
+              </Button>
+              <Button variant="ghost" size="xs" onClick={onClose}>
+                {TEXT.common.close}
+              </Button>
+            </div>
+          }
+          bodyClassName="overflow-y-auto"
+        >
+          <ErrorState message={error} onRetry={load} />
+        </ViewerPanel>
+        {metadataDialog}
+      </>
     );
   }
 
   return (
-    <ViewerPanel
-      title={entry.name}
-      path={entry.path}
-      icon="📄"
-      bodyClassName="overflow-hidden"
-      actions={
-        <div className="flex items-center gap-2">
-          {saved && (
-            <span className="text-xs text-success">
-              {TEXT.common.saved}
-            </span>
-          )}
-          {!isDirty && !saved && (
-            <span className="text-xs text-muted">
-              {TEXT.common.noChanges}
-            </span>
-          )}
-          <Button
-            variant="ghost"
-            size="xs"
-            onClick={handleDiscard}
-            disabled={!isDirty || saving}
-          >
-            {TEXT.common.discard}
-          </Button>
-          <Button
-            variant="primary"
-            size="xs"
-            disabled={!isDirty || saving}
-            onClick={handleSave}
-          >
-            {saving ? TEXT.common.saving : TEXT.common.save}
-          </Button>
-          <Button
-            variant="link"
-            size="xs"
-            className="ml-2"
-            onClick={() => downloadFile(entry.path, entry.name)}
-          >
-            ⬇ {TEXT.common.download}
-          </Button>
-          <Button variant="ghost" size="xs" onClick={onClose}>
-            {TEXT.common.close}
-          </Button>
-        </div>
-      }
-    >
-      {loading ? (
-        <div className="flex h-full items-center justify-center text-muted">
-          Cargando…
-        </div>
-      ) : (
-        <Textarea
-          variant="editor"
-          value={content}
-          onChange={(e) => setContent(e.target.value)}
-          spellCheck={false}
-        />
-      )}
-    </ViewerPanel>
+    <>
+      <ViewerPanel
+        title={entry.name}
+        path={entry.path}
+        icon="📄"
+        bodyClassName="overflow-hidden"
+        actions={
+          <div className="flex items-center gap-2">
+            {saved && (
+              <span className="text-xs text-success">
+                {TEXT.common.saved}
+              </span>
+            )}
+            {!isDirty && !saved && (
+              <span className="text-xs text-muted">
+                {TEXT.common.noChanges}
+              </span>
+            )}
+            <Button
+              variant="ghost"
+              size="xs"
+              onClick={handleDiscard}
+              disabled={!isDirty || saving}
+            >
+              {TEXT.common.discard}
+            </Button>
+            <Button
+              variant="primary"
+              size="xs"
+              disabled={!isDirty || saving}
+              onClick={handleSave}
+            >
+              {saving ? TEXT.common.saving : TEXT.common.save}
+            </Button>
+            <Button
+              variant="link"
+              size="xs"
+              className="ml-2"
+              onClick={() => downloadFile(entry.path, entry.name)}
+            >
+              ⬇ {TEXT.common.download}
+            </Button>
+            <Button
+              variant="ghost"
+              size="xs"
+              onClick={() => setMetadataOpen(true)}
+              aria-label={TEXT.editor.fileInformation}
+              title={TEXT.editor.fileInformation}
+            >
+              ⓘ
+            </Button>
+            <Button variant="ghost" size="xs" onClick={onClose}>
+              {TEXT.common.close}
+            </Button>
+          </div>
+        }
+      >
+        {loading ? (
+          <div className="flex h-full items-center justify-center text-muted">
+            Cargando…
+          </div>
+        ) : (
+          <Textarea
+            variant="editor"
+            value={content}
+            onChange={(e) => setContent(e.target.value)}
+            spellCheck={false}
+          />
+        )}
+      </ViewerPanel>
+      {metadataDialog}
+    </>
   );
 }
