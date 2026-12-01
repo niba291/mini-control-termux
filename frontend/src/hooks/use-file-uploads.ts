@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { uploadFile } from "@/utils/api";
+import { createDirectory, listFiles, uploadFile } from "@/utils/api";
 import { TEXT } from "@/config/texts";
 import { joinPath } from "@/utils/paths";
 
@@ -15,36 +15,91 @@ interface UploadJob {
   error?: string;
 }
 
-export function useFileUploads(path: string, reload: () => Promise<void>) {
+interface UploadFile {
+  file: File;
+  relativePath: string;
+}
+
+export function useFileUploads(
+  path: string,
+  reload: () => Promise<void>,
+  onError: (message: string) => void
+) {
   const [uploading, setUploading] = useState(false);
+  const [folderPickerOpen, setFolderPickerOpen] = useState(false);
   const [uploadJobs, setUploadJobs] = useState<UploadJob[]>([]);
   const [dragOverFiles, setDragOverFiles] = useState(false);
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const folderInputRef = useRef<HTMLInputElement>(null);
+
+  const selectedFile = selectedFiles[0] ?? null;
 
   useEffect(() => {
     if (uploading) fileInputRef.current?.click();
   }, [uploading]);
 
-  const uploadFilesInBackground = async (files: File[]) => {
+  useEffect(() => {
+    folderInputRef.current?.setAttribute("webkitdirectory", "");
+  }, []);
+
+  useEffect(() => {
+    if (folderPickerOpen) folderInputRef.current?.click();
+  }, [folderPickerOpen]);
+
+  const uploadFilesInBackground = async (files: UploadFile[]) => {
     if (files.length === 0) return;
 
-    const jobs: UploadJob[] = files.map((file) => ({
-      id: `${Date.now()}-${Math.random().toString(36).slice(2)}-${file.name}`,
-      name: file.name,
+    const jobs: UploadJob[] = files.map(({ file, relativePath }) => ({
+      id: `${Date.now()}-${Math.random().toString(36).slice(2)}-${relativePath}`,
+      name: relativePath,
       size: file.size,
       progress: 0,
       loaded: 0,
       status: "uploading",
     }));
+    const verifiedDirectories = new Set<string>([path]);
 
     for (let index = 0; index < jobs.length; index += 1) {
       const job = jobs[index];
-      const file = files[index];
-      const targetPath = joinPath(path, file.name);
+      const { file, relativePath } = files[index];
+      const segments = relativePath
+        .replace(/\\/g, "/")
+        .split("/")
+        .filter((segment) => segment && segment !== "." && segment !== "..");
+      if (segments.length === 0) {
+        setUploadJobs((current) =>
+          current.map((item) =>
+            item.id === job.id
+              ? { ...item, status: "failed", error: TEXT.error.uploadFile }
+              : item
+          )
+        );
+        continue;
+      }
+
+      const fileName = segments.pop()!;
 
       try {
+        let parentPath = path;
+        for (const directoryName of segments) {
+          const nextPath = joinPath(parentPath, directoryName);
+          if (!verifiedDirectories.has(nextPath)) {
+            const current = await listFiles(parentPath);
+            const existing = current.entries.find(
+              (entry) => entry.name === directoryName
+            );
+            if (existing && !existing.is_dir) {
+              throw new Error(`${directoryName} is not a directory`);
+            }
+            if (!existing) await createDirectory(nextPath);
+            verifiedDirectories.add(nextPath);
+          }
+          parentPath = nextPath;
+        }
+
+        const targetPath = joinPath(parentPath, fileName);
         await uploadFile(targetPath, file, (progress) => {
           setUploadJobs((current) =>
             current.map((item) =>
@@ -62,7 +117,6 @@ export function useFileUploads(path: string, reload: () => Promise<void>) {
               : item
           )
         );
-        await reload();
       } catch (err) {
         setUploadJobs((current) =>
           current.map((item) =>
@@ -82,23 +136,39 @@ export function useFileUploads(path: string, reload: () => Promise<void>) {
     }
 
     setUploading(false);
+    await reload();
   };
 
   const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-    setSelectedFile(event.target.files?.[0] ?? null);
+    setSelectedFiles(Array.from(event.target.files ?? []));
     setUploadError(null);
   };
 
+  const handleFolderChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(event.target.files ?? []).map((file) => ({
+      file,
+      relativePath:
+        (file as File & { webkitRelativePath?: string }).webkitRelativePath ||
+        file.name,
+    }));
+    setFolderPickerOpen(false);
+    event.target.value = "";
+    if (files.length > 0) void uploadFilesInBackground(files);
+  };
+
   const handleUpload = () => {
-    if (!selectedFile) return;
-    const file = selectedFile;
-    setSelectedFile(null);
+    if (selectedFiles.length === 0) return;
+    const files = selectedFiles.map((file) => ({
+      file,
+      relativePath: file.name,
+    }));
+    setSelectedFiles([]);
     setUploading(false);
-    void uploadFilesInBackground([file]);
+    void uploadFilesInBackground(files);
   };
 
   const handleCancelUpload = () => {
-    setSelectedFile(null);
+    setSelectedFiles([]);
     setUploadError(null);
     setUploading(false);
     if (fileInputRef.current) fileInputRef.current.value = "";
@@ -106,8 +176,14 @@ export function useFileUploads(path: string, reload: () => Promise<void>) {
 
   const openUploadDialog = () => {
     setUploadError(null);
-    setSelectedFile(null);
+    setSelectedFiles([]);
     setUploading(true);
+  };
+
+  const openFolderDialog = () => {
+    setUploadError(null);
+    setFolderPickerOpen(false);
+    window.setTimeout(() => setFolderPickerOpen(true), 0);
   };
 
   const clearFinishedUploads = () => {
@@ -133,7 +209,29 @@ export function useFileUploads(path: string, reload: () => Promise<void>) {
   const handleFileDrop = (event: React.DragEvent) => {
     event.preventDefault();
     setDragOverFiles(false);
-    const files = Array.from(event.dataTransfer.files);
+    const items = Array.from(event.dataTransfer.items);
+    const entries = items
+      .map((item) => {
+        const directoryItem = item as DataTransferItem & {
+          webkitGetAsEntry?: () => FileSystemEntry | null;
+        };
+        return directoryItem.webkitGetAsEntry?.() ?? null;
+      })
+      .filter((entry): entry is FileSystemEntry => entry !== null);
+
+    if (entries.length > 0) {
+      void collectDroppedEntries(entries).then((files) =>
+        uploadFilesInBackground(files)
+      ).catch((err: unknown) => {
+        onError(err instanceof Error ? err.message : TEXT.error.uploadFile);
+      });
+      return;
+    }
+
+    const files = Array.from(event.dataTransfer.files).map((file) => ({
+      file,
+      relativePath: file.name,
+    }));
     if (files.length > 0) void uploadFilesInBackground(files);
   };
 
@@ -142,17 +240,53 @@ export function useFileUploads(path: string, reload: () => Promise<void>) {
     uploadJobs,
     dragOverFiles,
     selectedFile,
+    selectedFiles,
     uploadError,
     fileInputRef,
+    folderInputRef,
     setDragOverFiles,
     handleFileChange,
+    handleFolderChange,
     handleUpload,
     handleCancelUpload,
     openUploadDialog,
+    openFolderDialog,
     clearFinishedUploads,
     handleFileDragEnter,
     handleFileDragLeave,
     handleFileDragOver,
     handleFileDrop,
   };
+}
+
+async function collectDroppedEntries(
+  entries: FileSystemEntry[],
+  parent = ""
+): Promise<UploadFile[]> {
+  const files: UploadFile[] = [];
+
+  for (const entry of entries) {
+    const relativePath = parent ? `${parent}/${entry.name}` : entry.name;
+    if (entry.isFile) {
+      const file = await new Promise<File>((resolve, reject) => {
+        (entry as FileSystemFileEntry).file(resolve, reject);
+      });
+      files.push({ file, relativePath });
+      continue;
+    }
+
+    if (!entry.isDirectory) continue;
+    const reader = (entry as FileSystemDirectoryEntry).createReader();
+    const children: FileSystemEntry[] = [];
+    while (true) {
+      const batch = await new Promise<FileSystemEntry[]>((resolve, reject) => {
+        reader.readEntries(resolve, reject);
+      });
+      if (batch.length === 0) break;
+      children.push(...batch);
+    }
+    files.push(...(await collectDroppedEntries(children, relativePath)));
+  }
+
+  return files;
 }

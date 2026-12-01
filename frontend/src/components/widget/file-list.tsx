@@ -110,19 +110,22 @@ export default function FileList({ path, onNavigate, onFileSelect }: FileListPro
     uploading,
     uploadJobs,
     dragOverFiles,
-    selectedFile,
+    selectedFiles,
     uploadError,
     fileInputRef,
+    folderInputRef: uploadFolderInputRef,
     handleFileChange,
+    handleFolderChange,
     handleUpload,
     handleCancelUpload,
     openUploadDialog,
+    openFolderDialog,
     clearFinishedUploads,
     handleFileDragEnter,
     handleFileDragLeave,
     handleFileDragOver,
     handleFileDrop,
-  } = useFileUploads(path, reload);
+  } = useFileUploads(path, reload, setError);
   const {
     creating,
     folderName,
@@ -208,6 +211,11 @@ export default function FileList({ path, onNavigate, onFileSelect }: FileListPro
             openUploadDialog();
           },
         },
+        {
+          label: TEXT.action.uploadFolder,
+          icon: "📂",
+          onClick: openFolderDialog,
+        },
       ];
 
   return (
@@ -218,6 +226,13 @@ export default function FileList({ path, onNavigate, onFileSelect }: FileListPro
       onDragOver={handleFileDragOver}
       onDrop={handleFileDrop}
     >
+      <input
+        ref={uploadFolderInputRef}
+        type="file"
+        multiple
+        className="hidden"
+        onChange={handleFolderChange}
+      />
       <div className="flex items-center gap-4 px-6 py-3 border-b border-border">
         <div className="relative flex-1 max-w-2xl">
           <span className="absolute left-4 top-1/2 -translate-y-1/2 text-subtle text-sm">
@@ -313,6 +328,16 @@ export default function FileList({ path, onNavigate, onFileSelect }: FileListPro
                     }}
                   >
                     {TEXT.button.uploadFile}
+                  </ListItem>
+                  <ListItem
+                    size="lg"
+                    leading={<span className="leading-none">📂</span>}
+                    onClick={() => {
+                      setNewMenuOpen(false);
+                      openFolderDialog();
+                    }}
+                  >
+                    {TEXT.button.uploadFolder}
                   </ListItem>
                 </MenuPanel>
               </>
@@ -467,7 +492,7 @@ export default function FileList({ path, onNavigate, onFileSelect }: FileListPro
         }
       >
         <Input
-          ref={folderInputRef}
+          ref={uploadFolderInputRef}
           autoFocus
           value={folderName}
           onChange={(e) => {
@@ -497,7 +522,7 @@ export default function FileList({ path, onNavigate, onFileSelect }: FileListPro
               size="md"
               pill
               onClick={handleUpload}
-              disabled={!selectedFile}
+              disabled={selectedFiles.length === 0}
             >
               {TEXT.button.upload}
             </Button>
@@ -511,10 +536,12 @@ export default function FileList({ path, onNavigate, onFileSelect }: FileListPro
           multiple
           onChange={handleFileChange}
         />
-        {selectedFile && (
+        {selectedFiles.length > 0 && (
           <div className="mt-3 space-y-2">
-            <p className="text-xs text-muted truncate" title={selectedFile.name}>
-              📄 {selectedFile.name} ({formatBytes(selectedFile.size)})
+            <p className="text-xs text-muted truncate">
+              📄 {selectedFiles.length === 1
+                ? `${selectedFiles[0].name} (${formatBytes(selectedFiles[0].size)})`
+                : TEXT.message.filesSelected(selectedFiles.length)}
             </p>
           </div>
         )}
