@@ -4,7 +4,7 @@ use axum::{
     Json, Router,
 };
 use serde::Serialize;
-use tower_http::{trace::TraceLayer};
+use tower_http::{cors::CorsLayer, trace::TraceLayer};
 
 use crate::{
     core::error::AppError,
@@ -55,11 +55,14 @@ async fn method_not_allowed(method: Method, uri: Uri) -> AppError {
 }
 
 pub fn create_app(state: AppState) -> Router {
+    let cors = CorsLayer::permissive();
+
     Router::new()
         .route("/", get(root))
         .nest("/api", modules::router())
         .fallback(not_found)
         .method_not_allowed_fallback(method_not_allowed)
         .layer(TraceLayer::new_for_http())
+        .layer(cors)
         .with_state(state)
 }
