@@ -331,7 +331,7 @@ export default function FileList({ path, onNavigate, onFileSelect }: FileListPro
           <ErrorState message={error} onRetry={reload} />
         ) : (
           <div
-            className="rounded-xl border border-border bg-surface overflow-hidden"
+            className="overflow-hidden"
             onContextMenu={(e) => {
               e.preventDefault();
               openBackgroundMenu(e.clientX, e.clientY);
@@ -342,7 +342,7 @@ export default function FileList({ path, onNavigate, onFileSelect }: FileListPro
               }
             }}
           >
-            <div className="grid grid-cols-[1fr_110px_190px_40px] gap-4 px-4 py-2.5 border-b border-border">
+            <div className="grid grid-cols-[1fr_110px_190px_40px] gap-4 px-4 py-2.5 border-b border-border-subtle">
               <SortHeader
                 field="name"
                 label={TEXT.label.name}
