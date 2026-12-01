@@ -13,7 +13,6 @@ import ErrorState from "@/components/ui/error-state";
 import Input from "@/components/ui/input";
 import ListItem from "@/components/ui/list-item";
 import MenuPanel from "@/components/ui/menu-panel";
-import SectionLabel from "@/components/ui/section-label";
 import { formatBytes } from "@/utils/media";
 import { TEXT } from "@/config/texts";
 import { buildBreadcrumbs, getParentPath } from "@/utils/paths";
@@ -24,11 +23,53 @@ import { useFileUploads } from "@/hooks/use-file-uploads";
 import { useFileActions } from "@/hooks/use-file-actions";
 import { useFileMove } from "@/hooks/use-file-move";
 import { useContextMenu } from "@/hooks/use-context-menu";
+import {
+  FileSortField,
+  SortDirection,
+  useFileSort,
+} from "@/hooks/use-file-sort";
 
 interface FileListProps {
   path: string;
   onNavigate: (path: string) => void;
   onFileSelect: (entry: FileEntry) => void;
+}
+
+interface SortHeaderProps {
+  field: FileSortField;
+  label: string;
+  activeField: FileSortField;
+  direction: SortDirection;
+  onSort: (field: FileSortField) => void;
+}
+
+function SortHeader({
+  field,
+  label,
+  activeField,
+  direction,
+  onSort,
+}: SortHeaderProps) {
+  const isActive = field === activeField;
+
+  return (
+    <div
+      role="columnheader"
+      aria-sort={
+        isActive ? (direction === "asc" ? "ascending" : "descending") : "none"
+      }
+    >
+      <button
+        type="button"
+        className="inline-flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wide text-muted hover:text-foreground"
+        onClick={() => onSort(field)}
+        aria-label={`Ordenar por ${label}`}
+      >
+        {label}
+        {isActive && <span aria-hidden="true">{direction === "asc" ? "↑" : "↓"}</span>}
+      </button>
+    </div>
+  );
 }
 
 export default function FileList({ path, onNavigate, onFileSelect }: FileListProps) {
@@ -41,6 +82,7 @@ export default function FileList({ path, onNavigate, onFileSelect }: FileListPro
     showHidden,
     typeFilter,
   });
+  const { sortedEntries, sort, toggleSort } = useFileSort(filteredEntries);
   const {
     clipboard,
     setClipboard,
@@ -301,9 +343,27 @@ export default function FileList({ path, onNavigate, onFileSelect }: FileListPro
             }}
           >
             <div className="grid grid-cols-[1fr_110px_190px_40px] gap-4 px-4 py-2.5 border-b border-border">
-              <SectionLabel as="span">{TEXT.label.name}</SectionLabel>
-              <SectionLabel as="span">{TEXT.label.size}</SectionLabel>
-              <SectionLabel as="span">{TEXT.label.modified}</SectionLabel>
+              <SortHeader
+                field="name"
+                label={TEXT.label.name}
+                activeField={sort.field}
+                direction={sort.direction}
+                onSort={toggleSort}
+              />
+              <SortHeader
+                field="size"
+                label={TEXT.label.size}
+                activeField={sort.field}
+                direction={sort.direction}
+                onSort={toggleSort}
+              />
+              <SortHeader
+                field="modified"
+                label={TEXT.label.modified}
+                activeField={sort.field}
+                direction={sort.direction}
+                onSort={toggleSort}
+              />
               <span></span>
             </div>
 
@@ -317,7 +377,7 @@ export default function FileList({ path, onNavigate, onFileSelect }: FileListPro
               </EmptyState>
             )}
 
-            {filteredEntries.map((entry) => (
+            {sortedEntries.map((entry) => (
               <FileItem
                 key={entry.path}
                 entry={entry}
