@@ -75,7 +75,7 @@ export default function Home() {
 
         {terminalOpen && (
           <div
-            className="shrink-0 border-t border-terminal-border bg-terminal-bg p-3"
+            className="shrink-0 border-t border-terminal-border bg-terminal-bg"
             style={{ height: ENV.terminalHeight }}
           >
             <Terminal

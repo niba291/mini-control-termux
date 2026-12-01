@@ -950,7 +950,7 @@ export default function Terminal({ cwd }: TerminalProps) {
 
   return (
     <div
-      className="relative flex flex-col h-full min-h-0 border border-terminal-border rounded-lg bg-terminal-bg shadow-lg overflow-hidden"
+      className="relative flex flex-col h-full min-h-0 bg-terminal-bg overflow-hidden"
       onClick={(e) => {
         if (!window.getSelection()?.toString()) {
           const target = e.target as HTMLElement;
