@@ -110,32 +110,38 @@ export default function Sidebar({
               </div>
             )}
 
-            {info.disk && diskUsage !== null && (
-              <div>
-                <div className="mb-1 flex items-center justify-between gap-2 text-muted">
-                  <span>{TEXT.sidebar.disk}</span>
+            <div>
+              <div className="mb-1 flex items-center justify-between gap-2 text-muted">
+                <span>{TEXT.sidebar.disk}</span>
+                {info.disk ? (
                   <span>
                     {formatBytes(info.disk.used_bytes)} / {formatBytes(info.disk.total_bytes)}
                   </span>
-                </div>
-                <div
-                  className="h-1.5 overflow-hidden rounded-full bg-surface-active"
-                  role="progressbar"
-                  aria-label={TEXT.sidebar.disk}
-                  aria-valuemin={0}
-                  aria-valuemax={100}
-                  aria-valuenow={diskUsage}
-                >
-                  <div
-                    className="h-full rounded-full bg-primary-solid"
-                    style={{ width: `${diskUsage}%` }}
-                  />
-                </div>
-                <p className="mt-1 text-[10px] text-subtle">
-                  {formatBytes(info.disk.available_bytes)} {TEXT.sidebar.available}
-                </p>
+                ) : (
+                  <span>{TEXT.sidebar.diskUnavailable}</span>
+                )}
               </div>
-            )}
+              {info.disk && diskUsage !== null && (
+                <>
+                  <div
+                    className="h-1.5 overflow-hidden rounded-full bg-surface-active"
+                    role="progressbar"
+                    aria-label={TEXT.sidebar.disk}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={diskUsage}
+                  >
+                    <div
+                      className="h-full rounded-full bg-primary-solid"
+                      style={{ width: `${diskUsage}%` }}
+                    />
+                  </div>
+                  <p className="mt-1 text-[10px] text-subtle">
+                    {formatBytes(info.disk.available_bytes)} {TEXT.sidebar.available}
+                  </p>
+                </>
+              )}
+            </div>
           </div>
         ) : (
           <p className="mt-1 text-xs text-muted">

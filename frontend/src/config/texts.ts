@@ -79,6 +79,7 @@ export const TEXT = {
     remoteServer: "Servidor remoto",
     memory: "RAM",
     disk: "Disco",
+    diskUnavailable: "no disponible",
     available: "disponibles",
     loadingSystem: "Cargando sistema…",
     systemUnavailable: "Información no disponible",
