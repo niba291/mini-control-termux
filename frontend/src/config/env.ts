@@ -64,7 +64,7 @@ function readStoragePrefix(value: string | undefined): string {
 export const ENV = {
   apiBaseUrl: readUrl(
     process.env.NEXT_PUBLIC_API_URL,
-    "http://192.168.1.59:8080"
+    "http://0.0.0.0:8080"
   ),
   initialPath: readPath(process.env.NEXT_PUBLIC_INITIAL_PATH, "/"),
   appTitle: readText(
