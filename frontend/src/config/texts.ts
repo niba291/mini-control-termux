@@ -36,6 +36,7 @@ export const TEXT = {
     cancel: "Cancelar",
     create: "Crear",
     upload: "Subir",
+    uploading: "Subiendo…",
     rename: "Renombrar",
     delete: "Eliminar",
   },

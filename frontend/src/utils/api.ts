@@ -14,6 +14,12 @@ export interface ListResponse {
   entries: FileEntry[];
 }
 
+export interface UploadProgress {
+  loaded: number;
+  total: number;
+  percent: number;
+}
+
 async function requestJson<T>(input: RequestInfo | URL, init?: RequestInit): Promise<T> {
   const res = await fetch(input.toString(), {
     ...init,
@@ -90,21 +96,42 @@ export async function createDirectory(path: string): Promise<void> {
   }
 }
 
-export async function uploadFile(path: string, file: File): Promise<void> {
+export async function uploadFile(
+  path: string,
+  file: File,
+  onProgress?: (progress: UploadProgress) => void
+): Promise<void> {
   const url = new URL(`${API_BASE_URL}/api/files/content`);
   url.searchParams.set("path", path);
   url.searchParams.set("overwrite", "true");
 
-  const res = await fetch(url.toString(), {
-    method: "PUT",
-    headers: { "Content-Type": file.type || "application/octet-stream" },
-    body: file,
-  });
+  await new Promise<void>((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("PUT", url.toString(), true);
+    xhr.setRequestHeader("Content-Type", file.type || "application/octet-stream");
 
-  if (!res.ok) {
-    const text = await res.text().catch(() => "");
-    throw new Error(`Error de API ${res.status}: ${text || res.statusText}`);
-  }
+    xhr.upload.onprogress = (event) => {
+      const total = event.total || file.size;
+      onProgress?.({
+        loaded: event.loaded,
+        total,
+        percent: total > 0 ? Math.min(100, Math.round((event.loaded / total) * 100)) : 0,
+      });
+    };
+
+    xhr.onload = () => {
+      if (xhr.status >= 200 && xhr.status < 300) {
+        onProgress?.({ loaded: file.size, total: file.size, percent: 100 });
+        resolve();
+      } else {
+        reject(new Error(`Error de API ${xhr.status}: ${xhr.responseText || xhr.statusText}`));
+      }
+    };
+
+    xhr.onerror = () => reject(new Error("No se pudo conectar con el servidor"));
+    xhr.onabort = () => reject(new Error("Subida cancelada"));
+    xhr.send(file);
+  });
 }
 
 export async function renameFile(

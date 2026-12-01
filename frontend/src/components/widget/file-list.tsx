@@ -15,7 +15,7 @@ import FileItem from "@/components/ui/file-item";
 import Breadcrumb from "@/components/ui/breadcrumb";
 import ContextMenu, { MenuItem } from "@/components/ui/context-menu";
 import ViewOptions from "@/components/widget/view-options";
-import { FileTypeFilter, matchesTypeFilter } from "@/utils/media";
+import { FileTypeFilter, formatBytes, matchesTypeFilter } from "@/utils/media";
 import { TEXT } from "@/config/texts";
 
 interface FileListProps {
@@ -97,6 +97,10 @@ export default function FileList({ path, onNavigate, onFileSelect }: FileListPro
   const folderInputRef = useRef<HTMLInputElement>(null);
 
   const [uploading, setUploading] = useState(false);
+  const [uploadInProgress, setUploadInProgress] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
+  const [uploadLoaded, setUploadLoaded] = useState(0);
+  const [uploadTotal, setUploadTotal] = useState(0);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -206,30 +210,52 @@ export default function FileList({ path, onNavigate, onFileSelect }: FileListPro
     setCreating(false);
   };
 
-  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0] ?? null;
     setSelectedFile(file);
     setUploadError(null);
+    setUploadProgress(0);
+    setUploadLoaded(0);
+    setUploadTotal(file?.size ?? 0);
+  };
 
-    if (!file) return;
+  const handleUpload = async () => {
+    if (!selectedFile || uploadInProgress) return;
 
-    const targetPath = joinPath(path, file.name);
+    const targetPath = joinPath(path, selectedFile.name);
+    setUploadError(null);
+    setUploadInProgress(true);
+    setUploadProgress(0);
+
     try {
-      await uploadFile(targetPath, file);
+      await uploadFile(targetPath, selectedFile, (progress) => {
+        setUploadProgress(progress.percent);
+        setUploadLoaded(progress.loaded);
+        setUploadTotal(progress.total);
+      });
       setSelectedFile(null);
       setUploading(false);
+      setUploadProgress(0);
+      setUploadLoaded(0);
+      setUploadTotal(0);
       await load(path);
     } catch (err) {
       setUploadError(
         err instanceof Error ? err.message : TEXT.error.uploadFile
       );
+    } finally {
+      setUploadInProgress(false);
     }
   };
 
   const handleCancelUpload = () => {
+    if (uploadInProgress) return;
     setSelectedFile(null);
     setUploadError(null);
     setUploading(false);
+    setUploadProgress(0);
+    setUploadLoaded(0);
+    setUploadTotal(0);
     if (fileInputRef.current) fileInputRef.current.value = "";
   };
 
@@ -624,27 +650,46 @@ export default function FileList({ path, onNavigate, onFileSelect }: FileListPro
               ref={fileInputRef}
               type="file"
               onChange={handleFileChange}
-              className="w-full text-xs text-zinc-700 dark:text-zinc-300 file:mr-4 file:py-1.5 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-medium file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 dark:file:bg-zinc-800 dark:file:text-blue-300 dark:hover:file:bg-zinc-700 cursor-pointer"
+              disabled={uploadInProgress}
+              className="w-full text-xs text-zinc-700 dark:text-zinc-300 file:mr-4 file:py-1.5 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-medium file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 dark:file:bg-zinc-800 dark:file:text-blue-300 dark:hover:file:bg-zinc-700 disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
             />
             {selectedFile && (
-              <p className="mt-3 text-xs text-zinc-500 truncate" title={selectedFile.name}>
-                📄 {selectedFile.name} ({(selectedFile.size / 1024).toFixed(1)} KB)
-              </p>
+              <div className="mt-3 space-y-2">
+                <p className="text-xs text-zinc-500 truncate" title={selectedFile.name}>
+                  📄 {selectedFile.name} ({formatBytes(selectedFile.size)})
+                </p>
+
+                {(uploadInProgress || uploadProgress > 0) && (
+                  <>
+                    <div className="flex items-center justify-between text-xs text-zinc-500">
+                      <span>{TEXT.button.uploading}</span>
+                      <span>{uploadProgress}% · {formatBytes(uploadLoaded)} / {formatBytes(uploadTotal)}</span>
+                    </div>
+                    <div className="h-2 overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800">
+                      <div
+                        className="h-full rounded-full bg-blue-600 transition-all duration-200"
+                        style={{ width: `${uploadProgress}%` }}
+                      />
+                    </div>
+                  </>
+                )}
+              </div>
             )}
             {uploadError && <p className="mt-2 text-xs text-red-500">{uploadError}</p>}
             <div className="mt-6 flex justify-end gap-2">
               <button
                 onClick={handleCancelUpload}
-                className="px-4 py-2 text-sm rounded-full text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition"
+                disabled={uploadInProgress}
+                className="px-4 py-2 text-sm rounded-full text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 disabled:opacity-50 disabled:cursor-not-allowed transition"
               >
                 {TEXT.button.cancel}
               </button>
               <button
-                onClick={() => fileInputRef.current?.click()}
-                disabled={!selectedFile}
+                onClick={handleUpload}
+                disabled={!selectedFile || uploadInProgress}
                 className="px-4 py-2 text-sm font-medium rounded-full bg-blue-600 text-white hover:bg-blue-700 disabled:bg-zinc-300 disabled:cursor-not-allowed transition"
               >
-                {TEXT.button.upload}
+                {uploadInProgress ? TEXT.button.uploading : TEXT.button.upload}
               </button>
             </div>
           </div>
