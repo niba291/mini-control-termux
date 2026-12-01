@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef, useState } from "react";
 import { API_BASE_URL, downloadFile, FileEntry } from "@/utils/api";
 import { getMediaType } from "@/utils/media";
 import { TEXT } from "@/config/texts";
@@ -20,6 +21,12 @@ export default function MediaViewer({
   onClose,
 }: MediaViewerProps) {
   const type = getMediaType(entry.name);
+  const [zoomState, setZoomState] = useState({ path: entry.path, value: 1 });
+  const [imageSize, setImageSize] = useState({ width: 0, height: 0 });
+  const [viewportSize, setViewportSize] = useState({ width: 0, height: 0 });
+  const imageRef = useRef<HTMLImageElement>(null);
+  const imageViewportRef = useRef<HTMLDivElement>(null);
+  const zoom = zoomState.path === entry.path ? zoomState.value : 1;
   const mediaIndex = entries.findIndex((media) => media.path === entry.path);
   const previousEntry = mediaIndex > 0 ? entries[mediaIndex - 1] : null;
   const nextEntry = mediaIndex >= 0 ? entries[mediaIndex + 1] : null;
@@ -27,6 +34,38 @@ export default function MediaViewer({
   const contentUrl = `${API_BASE_URL}/api/files/content?path=${encodeURIComponent(
     entry.path
   )}`;
+
+  const fitImage = () => {
+    const image = imageRef.current;
+    const viewport = imageViewportRef.current;
+    if (!viewport) return;
+
+    setViewportSize({
+      width: viewport.clientWidth,
+      height: viewport.clientHeight,
+    });
+    if (!image?.naturalWidth) return;
+
+    const fit = Math.min(
+      viewport.clientWidth / image.naturalWidth,
+      viewport.clientHeight / image.naturalHeight,
+      1
+    );
+    setImageSize({
+      width: Math.round(image.naturalWidth * fit),
+      height: Math.round(image.naturalHeight * fit),
+    });
+  };
+
+  useEffect(() => {
+    if (type !== "image") return;
+    window.addEventListener("resize", fitImage);
+    return () => window.removeEventListener("resize", fitImage);
+  }, [entry.path, type]);
+
+  const changeZoom = (value: number) => {
+    setZoomState({ path: entry.path, value: Math.min(4, Math.max(1, value)) });
+  };
 
   return (
     <ViewerPanel
@@ -41,11 +80,48 @@ export default function MediaViewer({
           {TEXT.common.close}
         </Button>
       }
-      bodyClassName="bg-black flex items-center justify-center overflow-hidden"
+      bodyClassName="relative bg-black overflow-hidden"
       footer={
         <>
           <span className="font-mono text-muted capitalize">{type}</span>
           <div className="flex items-center gap-3">
+            {type === "image" && (
+              <div className="mr-2 flex items-center gap-1" role="group" aria-label={TEXT.media.zoom}>
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  onClick={() => changeZoom(zoom - 0.25)}
+                  disabled={zoom <= 1}
+                  aria-label={TEXT.media.zoomOut}
+                  title={TEXT.media.zoomOut}
+                >
+                  −
+                </Button>
+                <span className="min-w-10 text-center font-mono text-muted">
+                  {Math.round(zoom * 100)}%
+                </span>
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  onClick={() => changeZoom(zoom + 0.25)}
+                  disabled={zoom >= 4}
+                  aria-label={TEXT.media.zoomIn}
+                  title={TEXT.media.zoomIn}
+                >
+                  +
+                </Button>
+                <Button
+                  variant="link"
+                  size="xs"
+                  onClick={() => changeZoom(1)}
+                  disabled={zoom === 1}
+                  aria-label={TEXT.media.resetZoom}
+                  title={TEXT.media.resetZoom}
+                >
+                  {TEXT.media.resetZoom}
+                </Button>
+              </div>
+            )}
             <Button
               variant="link"
               size="xs"
@@ -66,17 +142,35 @@ export default function MediaViewer({
     >
       <div className="relative flex h-full w-full items-center justify-center">
         {type === "image" ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            key={entry.path}
-            src={contentUrl}
-            alt={entry.name}
-            className="max-w-full max-h-full object-contain"
-            onError={(e) => {
-              const target = e.target as HTMLImageElement;
-              target.style.display = "none";
-            }}
-          />
+          <div
+            ref={imageViewportRef}
+            className="h-full w-full overflow-auto"
+          >
+            <div
+              className="flex items-center justify-center"
+              style={{
+                width: Math.max(viewportSize.width, imageSize.width * zoom),
+                height: Math.max(viewportSize.height, imageSize.height * zoom),
+              }}
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                key={entry.path}
+                ref={imageRef}
+                src={contentUrl}
+                alt={entry.name}
+                className="block max-w-none max-h-none object-contain"
+                style={{
+                  width: imageSize.width ? imageSize.width * zoom : undefined,
+                  height: imageSize.height ? imageSize.height * zoom : undefined,
+                }}
+                onLoad={fitImage}
+                onError={(event) => {
+                  event.currentTarget.style.display = "none";
+                }}
+              />
+            </div>
+          </div>
         ) : type === "audio" ? (
           <audio
             controls

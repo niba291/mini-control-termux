@@ -147,6 +147,10 @@ export const TEXT = {
     openNewTab: "Abrir en nueva pestaña",
     previous: "Medio anterior",
     next: "Medio siguiente",
+    zoom: "Zoom de imagen",
+    zoomIn: "Acercar imagen",
+    zoomOut: "Alejar imagen",
+    resetZoom: "Restablecer",
   },
   terminal: {
     prompt: `${ENV.terminalPrompt} `,
