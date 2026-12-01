@@ -2,8 +2,9 @@
 
 import { useState } from "react";
 import { FileEntry } from "@/utils/api";
-import { formatBytes, formatDate, getFileIcon } from "@/utils/media";
+import { formatBytes, formatDate } from "@/utils/media";
 import Button from "@/components/ui/button";
+import MediaThumbnail from "@/components/ui/media-thumbnail";
 import { cn } from "@/utils/cn";
 
 interface FileItemProps {
@@ -115,9 +116,7 @@ export default function FileItem({
       aria-label={entry.name}
     >
       <div className="flex items-center gap-3 min-w-0">
-        <span className="text-lg leading-none select-none shrink-0">
-          {getFileIcon(entry.name, isDir)}
-        </span>
+        <MediaThumbnail entry={entry} />
         <span className="truncate text-sm text-foreground">
           {entry.name}
         </span>
