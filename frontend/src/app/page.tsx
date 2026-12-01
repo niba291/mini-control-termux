@@ -8,6 +8,7 @@ import FileList from "@/components/widget/file-list";
 import FileEditor from "@/components/ui/file-editor";
 import MediaViewer from "@/components/ui/media-viewer";
 import Terminal from "@/components/ui/terminal";
+import Button from "@/components/ui/button";
 
 export default function Home() {
   const [currentPath, setCurrentPath] = useState("/");
@@ -52,7 +53,7 @@ export default function Home() {
   }, [selectedFile]);
 
   return (
-    <div className="flex h-screen overflow-hidden bg-[#f8f9fa] dark:bg-zinc-950 text-zinc-800 dark:text-zinc-100">
+    <div className="flex h-screen overflow-hidden bg-canvas text-foreground">
       <Sidebar
         currentPath={currentPath}
         onNavigate={navigate}
@@ -70,7 +71,7 @@ export default function Home() {
         </div>
 
         {terminalOpen && (
-          <div className="h-[38vh] shrink-0 border-t border-zinc-800 bg-zinc-950 p-3">
+          <div className="h-[38vh] shrink-0 border-t border-terminal-border bg-terminal-bg p-3">
             <Terminal
               cwd={
                 currentPath && currentPath !== "/" ? currentPath : undefined
@@ -81,7 +82,7 @@ export default function Home() {
       </main>
 
       {selectedFile && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 md:p-10">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4 md:p-10">
           <div className="w-full max-w-4xl h-full max-h-[85vh] flex">
             {mediaType === "image" ||
             mediaType === "video" ||
@@ -100,13 +101,16 @@ export default function Home() {
         </div>
       )}
 
-      <button
+      <Button
+        variant="primary"
+        size="fab"
+        pill
         onClick={() => setTerminalOpen((open) => !open)}
-        className="md:hidden fixed bottom-4 right-4 z-40 w-12 h-12 rounded-full bg-blue-600 text-white shadow-lg flex items-center justify-center text-lg"
+        className="md:hidden fixed bottom-4 right-4 z-40 shadow-lg"
         aria-label="Terminal"
       >
         ⌨️
-      </button>
+      </Button>
     </div>
   );
 }

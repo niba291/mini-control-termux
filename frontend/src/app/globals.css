@@ -1,22 +1,182 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #f8f9fa;
+  --foreground: #18181b;
+
+  --canvas: #f8f9fa;
+  --sidebar: #ffffff;
+  --surface: #ffffff;
+  --surface-hover: #f1f3f4;
+  --surface-muted: #f4f4f5;
+  --surface-pressed: #e4e4e7;
+  --surface-active: #e4e4e7;
+  --field: #ffffff;
+
+  --border: #e4e4e7;
+  --border-subtle: #f4f4f5;
+  --border-strong: #d4d4d8;
+  --border-control: #e4e4e7;
+
+  --muted: #71717a;
+  --muted-strong: #52525b;
+  --subtle: #a1a1aa;
+
+  --primary: #2563eb;
+  --primary-strong: #1d4ed8;
+  --primary-solid: #2563eb;
+  --primary-solid-hover: #1d4ed8;
+  --primary-soft: #eff6ff;
+  --primary-border: #bfdbfe;
+  --primary-foreground: #ffffff;
+
+  --danger: #dc2626;
+  --danger-hover-text: #b91c1c;
+  --danger-solid: #dc2626;
+  --danger-solid-hover: #b91c1c;
+  --danger-soft: #fef2f2;
+  --danger-border: #fecaca;
+  --danger-foreground: #ffffff;
+
+  --success: #16a34a;
+  --warning: #f59e0b;
+  --control-off: #d4d4d8;
+
+  --overlay: rgba(0, 0, 0, 0.4);
+  --overlay-strong: rgba(0, 0, 0, 0.7);
+
+  --terminal-bg: #09090b;
+  --terminal-panel: #18181b;
+  --terminal-border: #27272a;
+  --terminal-border-strong: #3f3f46;
+  --terminal-active: #27272a;
+  --terminal-active-strong: #3f3f46;
+  --terminal-text: #e4e4e7;
+  --terminal-muted: #71717a;
+  --terminal-green: #4ade80;
+  --terminal-yellow: #facc15;
+  --terminal-blue: #60a5fa;
+  --terminal-red: #f87171;
+  --terminal-orange: #fb923c;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #09090b;
+    --foreground: #f4f4f5;
+
+    --canvas: #09090b;
+    --sidebar: #09090b;
+    --surface: #18181b;
+    --surface-hover: rgba(39, 39, 42, 0.6);
+    --surface-muted: #27272a;
+    --surface-pressed: #27272a;
+    --surface-active: #3f3f46;
+    --field: #27272a;
+
+    --border: #27272a;
+    --border-subtle: #27272a;
+    --border-strong: #3f3f46;
+    --border-control: #3f3f46;
+
+    --muted: #a1a1aa;
+    --muted-strong: #d4d4d8;
+    --subtle: #71717a;
+
+    --primary: #60a5fa;
+    --primary-strong: #93c5fd;
+    --primary-soft: rgba(30, 58, 138, 0.3);
+    --primary-border: #1e40af;
+
+    --danger: #f87171;
+    --danger-hover-text: #fca5a5;
+    --danger-soft: rgba(127, 29, 29, 0.2);
+    --danger-border: #7f1d1d;
+
+    --success: #4ade80;
+    --warning: #fbbf24;
+    --control-off: #52525b;
+
+    --overlay: rgba(0, 0, 0, 0.6);
+    --overlay-strong: rgba(0, 0, 0, 0.7);
+
+    --terminal-bg: #09090b;
+    --terminal-panel: #18181b;
+    --terminal-border: #27272a;
+    --terminal-border-strong: #3f3f46;
+    --terminal-active: #27272a;
+    --terminal-active-strong: #3f3f46;
+    --terminal-text: #e4e4e7;
+    --terminal-muted: #71717a;
+    --terminal-green: #4ade80;
+    --terminal-yellow: #facc15;
+    --terminal-blue: #60a5fa;
+    --terminal-red: #f87171;
+    --terminal-orange: #fb923c;
+  }
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+
+  --color-canvas: var(--canvas);
+  --color-sidebar: var(--sidebar);
+  --color-surface: var(--surface);
+  --color-surface-hover: var(--surface-hover);
+  --color-surface-muted: var(--surface-muted);
+  --color-surface-pressed: var(--surface-pressed);
+  --color-surface-active: var(--surface-active);
+  --color-field: var(--field);
+
+  --color-border: var(--border);
+  --color-border-subtle: var(--border-subtle);
+  --color-border-strong: var(--border-strong);
+  --color-border-control: var(--border-control);
+
+  --color-muted: var(--muted);
+  --color-muted-strong: var(--muted-strong);
+  --color-subtle: var(--subtle);
+
+  --color-primary: var(--primary);
+  --color-primary-strong: var(--primary-strong);
+  --color-primary-solid: var(--primary-solid);
+  --color-primary-solid-hover: var(--primary-solid-hover);
+  --color-primary-soft: var(--primary-soft);
+  --color-primary-border: var(--primary-border);
+  --color-primary-foreground: var(--primary-foreground);
+
+  --color-danger: var(--danger);
+  --color-danger-hover-text: var(--danger-hover-text);
+  --color-danger-solid: var(--danger-solid);
+  --color-danger-solid-hover: var(--danger-solid-hover);
+  --color-danger-soft: var(--danger-soft);
+  --color-danger-border: var(--danger-border);
+  --color-danger-foreground: var(--danger-foreground);
+
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-control-off: var(--control-off);
+
+  --color-overlay: var(--overlay);
+  --color-overlay-strong: var(--overlay-strong);
+
+  --color-terminal-bg: var(--terminal-bg);
+  --color-terminal-panel: var(--terminal-panel);
+  --color-terminal-border: var(--terminal-border);
+  --color-terminal-border-strong: var(--terminal-border-strong);
+  --color-terminal-active: var(--terminal-active);
+  --color-terminal-active-strong: var(--terminal-active-strong);
+  --color-terminal-text: var(--terminal-text);
+  --color-terminal-muted: var(--terminal-muted);
+  --color-terminal-green: var(--terminal-green);
+  --color-terminal-yellow: var(--terminal-yellow);
+  --color-terminal-blue: var(--terminal-blue);
+  --color-terminal-red: var(--terminal-red);
+  --color-terminal-orange: var(--terminal-orange);
+
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
 }
 
 body {

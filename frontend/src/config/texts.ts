@@ -59,6 +59,11 @@ export const TEXT = {
     noMatchingElements: "Ningún elemento coincide con los filtros de vista",
     emptyFolder: "Esta carpeta está vacía",
     cannotUndo: "Esta acción no se puede deshacer.",
+    dropFiles: "Suelta los archivos para subirlos aquí",
+    uploads: "Subidas",
+    uploadComplete: "Subida completada",
+    uploadFailed: "Subida fallida",
+    clearUploads: "Limpiar",
   },
   error: {
     uploadFile: "Error al subir el archivo",

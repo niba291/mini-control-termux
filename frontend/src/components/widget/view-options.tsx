@@ -3,6 +3,12 @@
 import { useEffect, useRef, useState } from "react";
 import { FileTypeFilter } from "@/utils/media";
 import { TEXT } from "@/config/texts";
+import Button from "@/components/ui/button";
+import ListItem from "@/components/ui/list-item";
+import Switch from "@/components/ui/switch";
+import SectionLabel from "@/components/ui/section-label";
+import MenuPanel from "@/components/ui/menu-panel";
+import Dot from "@/components/ui/dot";
 
 const FILTERS: { value: FileTypeFilter; label: string; icon: string }[] = [
   { value: "all", label: TEXT.viewOptions.filters.all, icon: "🗂️" },
@@ -58,97 +64,81 @@ export default function ViewOptions({
 
   return (
     <div ref={containerRef} className="relative">
-      <button
+      <Button
         onClick={() => setOpen((value) => !value)}
         aria-expanded={open}
         aria-haspopup="true"
-        className={`relative flex items-center gap-2 px-4 py-2.5 rounded-full border text-sm font-medium transition shadow-sm hover:shadow ${
-          active
-            ? "bg-blue-50 dark:bg-blue-900/30 border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300"
-            : "bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-700 text-zinc-700 dark:text-zinc-200"
-        }`}
+        variant={active ? "secondaryActive" : "secondary"}
+        size="lg"
+        pill
+        className="relative gap-2 shadow-sm hover:shadow"
       >
         <span className="text-base leading-none">⚙️</span>
         {TEXT.viewOptions.title}
-        {active && (
-          <span className="w-1.5 h-1.5 rounded-full bg-blue-600 dark:bg-blue-400" />
-        )}
-      </button>
+        {active && <Dot />}
+      </Button>
 
       {open && (
-        <div className="absolute right-0 mt-2 w-64 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 shadow-xl py-2 z-30">
+        <MenuPanel
+          elevation="lg"
+          className="absolute right-0 mt-2 w-64 py-2 z-30"
+        >
           <div className="flex items-center justify-between gap-3 px-4 py-2.5">
             <div className="min-w-0">
-              <p className="text-sm text-zinc-800 dark:text-zinc-200">
+              <p className="text-sm text-foreground">
                 {TEXT.viewOptions.showHidden}
               </p>
-              <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+              <p className="text-[11px] text-muted">
                 {TEXT.viewOptions.hiddenHint}
               </p>
             </div>
 
-            <button
-              role="switch"
-              aria-checked={showHidden}
-              onClick={() => onShowHiddenChange(!showHidden)}
-              className={`relative shrink-0 w-10 h-6 rounded-full transition-colors ${
-                showHidden
-                  ? "bg-blue-600"
-                  : "bg-zinc-300 dark:bg-zinc-600"
-              }`}
-            >
-              <span
-                className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow transition-transform ${
-                  showHidden ? "translate-x-4" : "translate-x-0"
-                }`}
-              />
-            </button>
+            <Switch checked={showHidden} onCheckedChange={onShowHiddenChange} />
           </div>
 
-          <div className="my-1 border-t border-zinc-100 dark:border-zinc-800" />
+          <div className="my-1 border-t border-border-subtle" />
 
-          <p className="px-4 pt-1.5 pb-1 text-[11px] font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
+          <SectionLabel className="px-4 pt-1.5 pb-1">
             {TEXT.viewOptions.fileType}
-          </p>
+          </SectionLabel>
 
           <div className="px-2 pb-1">
             {FILTERS.map((filter) => {
               const selected = typeFilter === filter.value;
               return (
-                <button
+                <ListItem
                   key={filter.value}
+                  size="sm"
+                  active={selected}
+                  leading={
+                    <span className="text-base leading-none">{filter.icon}</span>
+                  }
+                  trailing={selected ? <span className="text-xs">✓</span> : undefined}
                   onClick={() => onTypeFilterChange(filter.value)}
-                  className={`w-full flex items-center gap-2.5 text-left px-2.5 py-2 rounded-lg text-sm transition-colors ${
-                    selected
-                      ? "bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300"
-                      : "text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800"
-                  }`}
                 >
-                  <span className="text-base leading-none">{filter.icon}</span>
-                  <span className="flex-1">{filter.label}</span>
-                  {selected && <span className="text-xs">✓</span>}
-                </button>
+                  {filter.label}
+                </ListItem>
               );
             })}
           </div>
 
           {active && (
             <>
-              <div className="my-1 border-t border-zinc-100 dark:border-zinc-800" />
+              <div className="my-1 border-t border-border-subtle" />
               <div className="px-2">
-                <button
+                <ListItem
+                  size="sm"
                   onClick={() => {
                     onShowHiddenChange(false);
                     onTypeFilterChange("all");
                   }}
-                  className="w-full text-left px-2.5 py-2 rounded-lg text-sm text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
                 >
                   {TEXT.viewOptions.reset}
-                </button>
+                </ListItem>
               </div>
             </>
           )}
-        </div>
+        </MenuPanel>
       )}
     </div>
   );

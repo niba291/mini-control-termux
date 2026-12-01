@@ -2,6 +2,8 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import ListItem from "@/components/ui/list-item";
+import MenuPanel from "@/components/ui/menu-panel";
 
 export interface MenuItem {
   label: string;
@@ -62,30 +64,31 @@ export default function ContextMenu({ x, y, items, onClose }: ContextMenuProps) 
   if (!mounted) return null;
 
   return createPortal(
-    <div
+    <MenuPanel
       ref={ref}
       style={{ left: pos.x, top: pos.y }}
-      className="fixed z-100 min-w-47.5 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 shadow-2xl py-1.5"
+      className="fixed z-100 min-w-47.5 py-1.5"
       onContextMenu={(e) => e.preventDefault()}
     >
       {items.map((item, index) => (
-        <button
+        <ListItem
           key={index}
+          size="md"
+          danger={item.danger}
+          leading={
+            item.icon ? (
+              <span className="text-base leading-none">{item.icon}</span>
+            ) : undefined
+          }
           onClick={() => {
             item.onClick();
             onClose();
           }}
-          className={`w-full flex items-center gap-2.5 text-left px-4 py-2 text-sm transition-colors ${
-            item.danger
-              ? "text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20"
-              : "text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800"
-          }`}
         >
-          {item.icon && <span className="text-base leading-none">{item.icon}</span>}
           {item.label}
-        </button>
+        </ListItem>
       ))}
-    </div>,
+    </MenuPanel>,
     document.body
   );
 }

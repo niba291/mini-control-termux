@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { FileEntry } from "@/utils/api";
 import { formatBytes, formatDate, getFileIcon } from "@/utils/media";
+import Button from "@/components/ui/button";
+import { cn } from "@/utils/cn";
 
 interface FileItemProps {
   entry: FileEntry;
@@ -94,13 +96,11 @@ export default function FileItem({
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
-      className={`grid grid-cols-[1fr_110px_150px_40px] gap-4 px-4 py-2.5 items-center border-b border-zinc-100 dark:border-zinc-800 last:border-0 hover:bg-[#f1f3f4] dark:hover:bg-zinc-800/60 cursor-pointer transition-colors group ${
-        isDragging || isCut ? "opacity-50" : ""
-      } ${
-        isDropTarget
-          ? "ring-2 ring-inset ring-blue-500 bg-blue-50 dark:bg-blue-900/20"
-          : ""
-      }`}
+      className={cn(
+        "grid grid-cols-[1fr_110px_150px_40px] gap-4 px-4 py-2.5 items-center border-b border-border-subtle last:border-0 hover:bg-surface-hover cursor-pointer transition-colors group",
+        (isDragging || isCut) && "opacity-50",
+        isDropTarget && "ring-2 ring-inset ring-primary bg-primary-soft"
+      )}
       onClick={handleClick}
       onContextMenu={handleContextMenu}
       onKeyDown={(e) => {
@@ -118,27 +118,29 @@ export default function FileItem({
         <span className="text-lg leading-none select-none shrink-0">
           {getFileIcon(entry.name, isDir)}
         </span>
-        <span className="truncate text-sm text-zinc-800 dark:text-zinc-200">
+        <span className="truncate text-sm text-foreground">
           {entry.name}
         </span>
       </div>
 
-      <span className="text-xs text-zinc-500 dark:text-zinc-400 truncate">
+      <span className="text-xs text-muted truncate">
         {isDir ? "—" : formatBytes(entry.size)}
       </span>
 
-      <span className="text-xs text-zinc-500 dark:text-zinc-400 truncate">
+      <span className="text-xs text-muted truncate">
         {formatDate(entry.modified)}
       </span>
 
       <div className="flex justify-center">
-        <button
+        <Button
           onClick={handleMenuButton}
-          className="p-1.5 rounded-full hover:bg-zinc-200 dark:hover:bg-zinc-700 text-zinc-500 dark:text-zinc-400 opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity"
+          variant="ghost"
+          size="icon-sm"
+          className="opacity-0 group-hover:opacity-100 focus:opacity-100"
           aria-label="Más acciones"
         >
           <span className="text-sm leading-none">⋮</span>
-        </button>
+        </Button>
       </div>
     </div>
   );
