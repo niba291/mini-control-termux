@@ -78,7 +78,7 @@ export type FileTypeFilter =
   | "document"
   | "other";
 
-export type MediaType = "image" | "video" | "audio" | "code" | "none";
+export type MediaType = "image" | "video" | "audio" | "pdf" | "code" | "none";
 
 function getExtension(filename: string) {
   const index = filename.lastIndexOf(".");
@@ -90,6 +90,7 @@ export function getMediaType(filename: string): MediaType {
   if (IMAGE_EXTENSIONS.has(ext)) return "image";
   if (VIDEO_EXTENSIONS.has(ext)) return "video";
   if (AUDIO_EXTENSIONS.has(ext)) return "audio";
+  if (ext === ".pdf") return "pdf";
   if (CODE_EXTENSIONS.has(ext)) return "code";
   return "none";
 }
@@ -129,6 +130,7 @@ export function getFileIcon(filename: string, isDir: boolean): string {
   if (type === "image") return "🖼️";
   if (type === "video") return "🎬";
   if (type === "audio") return "🎵";
+  if (type === "pdf") return "📕";
   if (type === "code") return "📜";
   const ext = getExtension(filename);
   if (ext === ".pdf") return "📕";

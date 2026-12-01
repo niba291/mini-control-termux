@@ -1,11 +1,21 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
 import { API_BASE_URL, downloadFile, FileEntry } from "@/utils/api";
 import { getMediaType } from "@/utils/media";
 import { TEXT } from "@/config/texts";
 import Button from "@/components/ui/button";
 import ViewerPanel from "@/components/ui/viewer-panel";
+
+const PdfViewer = dynamic(() => import("@/components/ui/pdf-viewer"), {
+  ssr: false,
+  loading: () => (
+    <div className="flex h-full items-center justify-center text-white">
+      {TEXT.media.pdfLoading}
+    </div>
+  ),
+});
 
 interface MediaViewerProps {
   entry: { name: string; path: string };
@@ -71,7 +81,15 @@ export default function MediaViewer({
     <ViewerPanel
       title={entry.name}
       path={entry.path}
-      icon={type === "video" ? "🎬" : type === "audio" ? "🎵" : "🖼️"}
+      icon={
+        type === "video"
+          ? "🎬"
+          : type === "audio"
+            ? "🎵"
+            : type === "pdf"
+              ? "📕"
+              : "🖼️"
+      }
       className="border-0 rounded-none bg-transparent shadow-none"
       headerClassName="bg-transparent"
       footerClassName="bg-transparent"
@@ -178,6 +196,8 @@ export default function MediaViewer({
             src={contentUrl}
             className="w-full max-w-xl"
           />
+        ) : type === "pdf" ? (
+          <PdfViewer fileUrl={contentUrl} fileName={entry.name} />
         ) : (
           <video
             key={entry.path}

@@ -112,7 +112,8 @@ export default function Home() {
           >
             {mediaType === "image" ||
             mediaType === "video" ||
-            mediaType === "audio" ? (
+            mediaType === "audio" ||
+            mediaType === "pdf" ? (
               <MediaViewer
                 entry={selectedFile}
                 entries={mediaEntries}

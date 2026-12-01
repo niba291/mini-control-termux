@@ -160,6 +160,12 @@ export const TEXT = {
     zoomIn: "Acercar imagen",
     zoomOut: "Alejar imagen",
     resetZoom: "Restablecer",
+    pdfLoading: "Cargando PDF…",
+    pdfLoadError: "No se pudo abrir este PDF",
+    pdfPage: "Página",
+    pdfOf: "de",
+    pdfPreviousPage: "Página anterior",
+    pdfNextPage: "Página siguiente",
   },
   terminal: {
     prompt: `${ENV.terminalPrompt} `,
