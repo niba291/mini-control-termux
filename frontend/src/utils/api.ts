@@ -28,6 +28,11 @@ export interface SystemInfo {
     available_bytes: number;
     used_bytes: number;
   };
+  disk?: {
+    total_bytes: number;
+    available_bytes: number;
+    used_bytes: number;
+  };
   battery?: {
     capacity_percent: number;
     status?: string;

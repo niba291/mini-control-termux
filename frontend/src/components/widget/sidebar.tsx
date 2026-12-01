@@ -30,6 +30,14 @@ export default function Sidebar({
         )
       )
     : null;
+  const diskUsage = info?.disk
+    ? Math.min(
+        100,
+        Math.round(
+          (info.disk.used_bytes / Math.max(info.disk.total_bytes, 1)) * 100
+        )
+      )
+    : null;
 
   return (
     <aside className="hidden md:flex w-60 shrink-0 flex-col bg-sidebar border-r border-border">
@@ -99,6 +107,33 @@ export default function Sidebar({
                     style={{ width: `${memoryUsage}%` }}
                   />
                 </div>
+              </div>
+            )}
+
+            {info.disk && diskUsage !== null && (
+              <div>
+                <div className="mb-1 flex items-center justify-between gap-2 text-muted">
+                  <span>{TEXT.sidebar.disk}</span>
+                  <span>
+                    {formatBytes(info.disk.used_bytes)} / {formatBytes(info.disk.total_bytes)}
+                  </span>
+                </div>
+                <div
+                  className="h-1.5 overflow-hidden rounded-full bg-surface-active"
+                  role="progressbar"
+                  aria-label={TEXT.sidebar.disk}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={diskUsage}
+                >
+                  <div
+                    className="h-full rounded-full bg-primary-solid"
+                    style={{ width: `${diskUsage}%` }}
+                  />
+                </div>
+                <p className="mt-1 text-[10px] text-subtle">
+                  {formatBytes(info.disk.available_bytes)} {TEXT.sidebar.available}
+                </p>
               </div>
             )}
           </div>
