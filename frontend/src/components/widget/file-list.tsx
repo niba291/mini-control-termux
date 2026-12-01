@@ -25,6 +25,7 @@ import MenuPanel from "@/components/ui/menu-panel";
 import SectionLabel from "@/components/ui/section-label";
 import { FileTypeFilter, formatBytes, matchesTypeFilter } from "@/utils/media";
 import { TEXT } from "@/config/texts";
+import { ENV } from "@/config/env";
 
 interface FileListProps {
   path: string;
@@ -55,7 +56,7 @@ function joinPath(parent: string, name: string) {
   return `${normalized}/${name}`;
 }
 
-const VIEW_OPTIONS_KEY = "mini-control:view-options";
+const VIEW_OPTIONS_KEY = `${ENV.storagePrefix}:view-options`;
 
 interface StoredViewOptions {
   showHidden: boolean;
@@ -105,8 +106,8 @@ export default function FileList({ path, onNavigate, onFileSelect }: FileListPro
 
   const [clipboard, setClipboard] = useState<FileEntry | null>(null);
 
-  const [showHidden, setShowHidden] = useState(false);
-  const [typeFilter, setTypeFilter] = useState<FileTypeFilter>("all");
+  const [showHidden, setShowHidden] = useState(ENV.showHidden);
+  const [typeFilter, setTypeFilter] = useState<FileTypeFilter>(ENV.typeFilter);
   const [viewOptionsLoaded, setViewOptionsLoaded] = useState(false);
 
   const [creating, setCreating] = useState(false);

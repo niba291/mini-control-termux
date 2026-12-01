@@ -1,3 +1,5 @@
+import { ENV } from "@/config/env";
+
 const IMAGE_EXTENSIONS = new Set([
   ".jpg",
   ".jpeg",
@@ -148,7 +150,7 @@ export function formatBytes(bytes: number): string {
 export function formatDate(timestamp: number | null): string {
   if (!timestamp) return "—";
   const date = new Date(timestamp * 1000);
-  return date.toLocaleDateString("es", {
+  return date.toLocaleDateString(ENV.locale, {
     day: "2-digit",
     month: "short",
     year: "numeric",

@@ -1,3 +1,4 @@
+import { ENV } from "@/config/env";
 import { API_BASE_URL } from "@/utils/api";
 
 export interface ServiceRecord {
@@ -68,7 +69,10 @@ export async function deleteService(name: string): Promise<void> {
   }
 }
 
-export async function getServiceLogs(name: string, lines = 200): Promise<LogLine[]> {
+export async function getServiceLogs(
+  name: string,
+  lines = ENV.terminalLogLines
+): Promise<LogLine[]> {
   const url = new URL(`${API_BASE_URL}/api/services/${encodeURIComponent(name)}/logs`);
   url.searchParams.set("lines", String(lines));
   const res = await fetch(url.toString());

@@ -1,6 +1,7 @@
 "use client";
 
 import { TEXT } from "@/config/texts";
+import { ENV } from "@/config/env";
 import ListItem from "@/components/ui/list-item";
 import SectionLabel from "@/components/ui/section-label";
 
@@ -17,7 +18,7 @@ export default function Sidebar({
   terminalOpen,
   onToggleTerminal,
 }: SidebarProps) {
-  const atRoot = currentPath === "/";
+  const atRoot = currentPath === ENV.initialPath;
 
   return (
     <aside className="hidden md:flex w-60 shrink-0 flex-col bg-sidebar border-r border-border">
@@ -34,7 +35,7 @@ export default function Sidebar({
           active={atRoot}
           activeVariant="primary"
           leading={<span className="text-base leading-none">🗂️</span>}
-          onClick={() => onNavigate("/")}
+          onClick={() => onNavigate(ENV.initialPath)}
         >
           {TEXT.sidebar.drive}
         </ListItem>
@@ -60,7 +61,7 @@ export default function Sidebar({
 
       <div className="mt-auto px-5 py-4">
         <p className="text-[10px] text-subtle">
-          Mini Control Terminal · v0.1
+          {ENV.appTitle} · v{ENV.appVersion}
         </p>
       </div>
     </aside>

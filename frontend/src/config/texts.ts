@@ -1,7 +1,9 @@
+import { ENV } from "@/config/env";
+
 export const TEXT = {
   app: {
-    title: "Mini Control Terminal",
-    description: "Interfaz para explorar y gestionar archivos del servidor remoto",
+    title: ENV.appTitle,
+    description: ENV.appDescription,
   },
   common: {
     cancel: "Cancelar",
@@ -138,7 +140,7 @@ export const TEXT = {
     openNewTab: "Abrir en nueva pestaña",
   },
   terminal: {
-    prompt: "user@mini-control:~$ ",
+    prompt: `${ENV.terminalPrompt} `,
     executing: "ejecutando…",
     finished: "finalizado",
     code: "código",

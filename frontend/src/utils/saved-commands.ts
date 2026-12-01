@@ -1,3 +1,5 @@
+import { ENV } from "@/config/env";
+
 export interface SavedCommand {
   id: string;
   name: string;
@@ -8,7 +10,7 @@ export interface SavedCommand {
   updatedAt: number;
 }
 
-const STORAGE_KEY = "mini-control:terminal-saved-commands";
+const STORAGE_KEY = `${ENV.storagePrefix}:terminal-saved-commands`;
 const VARIABLE_PATTERN = /\{([a-zA-Z_][a-zA-Z0-9_-]*)\}/g;
 
 export function getSavedCommandVariables(item: SavedCommand): string[] {

@@ -9,11 +9,12 @@ import FileEditor from "@/components/ui/file-editor";
 import MediaViewer from "@/components/ui/media-viewer";
 import Terminal from "@/components/ui/terminal";
 import Button from "@/components/ui/button";
+import { ENV } from "@/config/env";
 
 export default function Home() {
-  const [currentPath, setCurrentPath] = useState("/");
+  const [currentPath, setCurrentPath] = useState(ENV.initialPath);
   const [selectedFile, setSelectedFile] = useState<FileEntry | null>(null);
-  const [terminalOpen, setTerminalOpen] = useState(false);
+  const [terminalOpen, setTerminalOpen] = useState(ENV.terminalOpen);
 
   const navigate = useCallback((path: string) => {
     window.history.pushState(null, "", `?path=${encodeURIComponent(path)}`);
@@ -24,10 +25,12 @@ export default function Home() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setCurrentPath(params.get("path") || "/");
+    setCurrentPath(params.get("path") || ENV.initialPath);
 
     const handlePop = () => {
-      const p = new URLSearchParams(window.location.search).get("path") || "/";
+      const p =
+        new URLSearchParams(window.location.search).get("path") ||
+        ENV.initialPath;
       setCurrentPath(p);
       setSelectedFile(null);
     };
@@ -71,7 +74,10 @@ export default function Home() {
         </div>
 
         {terminalOpen && (
-          <div className="h-[38vh] shrink-0 border-t border-terminal-border bg-terminal-bg p-3">
+          <div
+            className="shrink-0 border-t border-terminal-border bg-terminal-bg p-3"
+            style={{ height: ENV.terminalHeight }}
+          >
             <Terminal
               cwd={
                 currentPath && currentPath !== "/" ? currentPath : undefined
@@ -83,7 +89,13 @@ export default function Home() {
 
       {selectedFile && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4 md:p-10">
-          <div className="w-full max-w-4xl h-full max-h-[85vh] flex">
+          <div
+            className="w-full h-full flex"
+            style={{
+              maxWidth: ENV.viewerMaxWidth,
+              maxHeight: ENV.viewerMaxHeight,
+            }}
+          >
             {mediaType === "image" ||
             mediaType === "video" ||
             mediaType === "audio" ? (

@@ -1,5 +1,6 @@
-export const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL || "http://192.168.1.59:8080";
+import { ENV } from "@/config/env";
+
+export const API_BASE_URL = ENV.apiBaseUrl;
 
 export interface FileEntry {
   name: string;

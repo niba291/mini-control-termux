@@ -27,6 +27,7 @@ import {
   writeSavedCommands,
 } from "@/utils/saved-commands";
 import { TEXT } from "@/config/texts";
+import { ENV } from "@/config/env";
 import Button from "@/components/ui/button";
 import Dialog from "@/components/ui/dialog";
 import Dot from "@/components/ui/dot";
@@ -44,9 +45,7 @@ interface TerminalProps {
 }
 
 const PROMPT = TEXT.terminal.prompt;
-const HISTORY_KEY = "mini-control:terminal-history";
-const MAX_HISTORY = 100;
-const MAX_RECONNECTS = 3;
+const HISTORY_KEY = `${ENV.storagePrefix}:terminal-history`;
 
 interface CommandEntry {
   id: string;
@@ -102,7 +101,7 @@ function formatDuration(startedAt: number, finishedAt: number | null) {
 }
 
 function formatTime(timestamp: number) {
-  return new Date(timestamp).toLocaleTimeString("es", { hour12: false });
+  return new Date(timestamp).toLocaleTimeString(ENV.locale, { hour12: false });
 }
 
 function normalizePath(path: string) {
@@ -238,7 +237,7 @@ export default function Terminal({ cwd }: TerminalProps) {
       } catch {
         if (!cancelled) setDirEntries([]);
       }
-    }, 150);
+    }, ENV.autocompleteDelay);
 
     return () => {
       cancelled = true;
@@ -287,7 +286,7 @@ export default function Terminal({ cwd }: TerminalProps) {
             line.toLowerCase().startsWith(needle) &&
             line.toLowerCase() !== needle
         )
-        .slice(-4)
+        .slice(-ENV.historySuggestions)
         .reverse()
         .map<Suggestion>((line) => ({
           id: `hist-${line}`,
@@ -297,7 +296,10 @@ export default function Terminal({ cwd }: TerminalProps) {
           icon: "🕘",
         }));
 
-      return [...savedMatches, ...commandMatches, ...historyMatches].slice(0, 8);
+      return [...savedMatches, ...commandMatches, ...historyMatches].slice(
+        0,
+        ENV.maxSuggestions
+      );
     }
 
     if (!PATH_COMMANDS.has(command)) return [];
@@ -310,7 +312,7 @@ export default function Terminal({ cwd }: TerminalProps) {
 
     return dirEntries
       .filter((entry) => entry.name.toLowerCase().startsWith(lowerPrefix))
-      .slice(0, 8)
+      .slice(0, ENV.maxSuggestions)
       .map<Suggestion>((entry) => {
         const completed = `${dirPart}${entry.name}${entry.isDir ? "/" : ""}`;
         const value = endsWithSpace
@@ -416,7 +418,10 @@ export default function Terminal({ cwd }: TerminalProps) {
     }
 
     try {
-      const lines = await getServiceLogs(serviceName, 500);
+      const lines = await getServiceLogs(
+        serviceName,
+        ENV.terminalFinalLogLines
+      );
       mergeLogs(serviceName, lines);
     } catch {}
 
@@ -464,11 +469,14 @@ export default function Terminal({ cwd }: TerminalProps) {
 
     if (token !== streamTokenRef.current) return;
 
-    if (status?.state === "running" && attempt < MAX_RECONNECTS) {
+    if (
+      status?.state === "running" &&
+      attempt < ENV.terminalMaxReconnects
+    ) {
       window.setTimeout(() => {
         if (token !== streamTokenRef.current) return;
         connectStream(serviceName, token, attempt + 1);
-      }, 300 * Math.pow(2, attempt));
+      }, ENV.terminalReconnectDelay * Math.pow(2, attempt));
       return;
     }
 
@@ -517,7 +525,7 @@ export default function Terminal({ cwd }: TerminalProps) {
     const next =
       history[history.length - 1] === command
         ? history
-        : [...history, command].slice(-MAX_HISTORY);
+        : [...history, command].slice(-ENV.terminalHistoryLimit);
     setHistory(next);
     writeHistory(next);
   };
