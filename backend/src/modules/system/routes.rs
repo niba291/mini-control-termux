@@ -1,4 +1,4 @@
-use axum::{routing::get, Json, Router};
+use axum::{extract::State, routing::get, Json, Router};
 
 use crate::{core::error::AppError, state::AppState};
 
@@ -18,8 +18,9 @@ async fn list_processes() -> Result<Json<ProcessesResponse>, AppError> {
     }))
 }
 
-async fn system_info() -> Result<Json<SystemInfo>, AppError> {
-    let snapshot = tokio::task::spawn_blocking(info::collect)
+async fn system_info(State(state): State<AppState>) -> Result<Json<SystemInfo>, AppError> {
+    let root = state.root().to_path_buf();
+    let snapshot = tokio::task::spawn_blocking(move || info::collect(&root))
         .await
         .map_err(|err| AppError::Internal(format!("system info failed: {err}")))?;
 

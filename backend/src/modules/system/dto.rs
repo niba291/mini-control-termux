@@ -1,7 +1,7 @@
 use serde::Serialize;
 
 use super::{
-    info::{BatteryStats, SystemSnapshot},
+    info::{BatteryStats, DiskStats, SystemSnapshot},
     parsers::MemoryStats,
     processes::ProcessSnapshot,
 };
@@ -51,6 +51,23 @@ impl From<MemoryStats> for MemoryInfo {
 }
 
 #[derive(Serialize)]
+pub(super) struct DiskInfo {
+    pub(super) total_bytes: u64,
+    pub(super) available_bytes: u64,
+    pub(super) used_bytes: u64,
+}
+
+impl From<DiskStats> for DiskInfo {
+    fn from(disk: DiskStats) -> Self {
+        Self {
+            total_bytes: disk.total_bytes,
+            available_bytes: disk.available_bytes,
+            used_bytes: disk.used_bytes,
+        }
+    }
+}
+
+#[derive(Serialize)]
 pub(super) struct BatteryInfo {
     pub(super) capacity_percent: u8,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -80,6 +97,8 @@ pub(super) struct SystemInfo {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(super) memory: Option<MemoryInfo>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub(super) disk: Option<DiskInfo>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub(super) battery: Option<BatteryInfo>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(super) temperature_celsius: Option<f64>,
@@ -96,6 +115,7 @@ impl From<SystemSnapshot> for SystemInfo {
             uptime_seconds: snapshot.uptime_seconds,
             load_average: snapshot.load_average,
             memory: snapshot.memory.map(MemoryInfo::from),
+            disk: snapshot.disk.map(DiskInfo::from),
             battery: snapshot.battery.map(BatteryInfo::from),
             temperature_celsius: snapshot.temperature_celsius,
         }

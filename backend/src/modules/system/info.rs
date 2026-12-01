@@ -1,4 +1,4 @@
-use std::fs;
+use std::{fs, path::Path};
 
 use super::parsers::{MemoryStats, parse_loadavg, parse_meminfo, parse_temperature, parse_uptime};
 
@@ -6,6 +6,13 @@ use super::parsers::{MemoryStats, parse_loadavg, parse_meminfo, parse_temperatur
 pub(super) struct BatteryStats {
     pub capacity_percent: u8,
     pub status: Option<String>,
+}
+
+#[derive(Debug)]
+pub(super) struct DiskStats {
+    pub total_bytes: u64,
+    pub available_bytes: u64,
+    pub used_bytes: u64,
 }
 
 #[derive(Debug)]
@@ -18,11 +25,12 @@ pub(super) struct SystemSnapshot {
     pub uptime_seconds: Option<u64>,
     pub load_average: Option<[f64; 3]>,
     pub memory: Option<MemoryStats>,
+    pub disk: Option<DiskStats>,
     pub battery: Option<BatteryStats>,
     pub temperature_celsius: Option<f64>,
 }
 
-pub(super) fn collect() -> SystemSnapshot {
+pub(super) fn collect(root: &Path) -> SystemSnapshot {
     SystemSnapshot {
         hostname: read_trim("/proc/sys/kernel/hostname").unwrap_or_else(|| "unknown".to_string()),
         os: std::env::consts::OS,
@@ -34,9 +42,45 @@ pub(super) fn collect() -> SystemSnapshot {
         uptime_seconds: read_trim("/proc/uptime").and_then(|text| parse_uptime(&text)),
         load_average: read_trim("/proc/loadavg").and_then(|text| parse_loadavg(&text)),
         memory: read_trim("/proc/meminfo").and_then(|text| parse_meminfo(&text)),
+        disk: read_disk(root),
         battery: read_battery(),
         temperature_celsius: read_temperature(),
     }
+}
+
+#[cfg(unix)]
+fn read_disk(path: &Path) -> Option<DiskStats> {
+    use std::{ffi::CString, os::unix::ffi::OsStrExt};
+
+    let path = CString::new(path.as_os_str().as_bytes()).ok()?;
+    let mut stats = std::mem::MaybeUninit::<libc::statvfs>::zeroed();
+    let result = unsafe { libc::statvfs(path.as_ptr(), stats.as_mut_ptr()) };
+    if result != 0 {
+        return None;
+    }
+
+    let stats = unsafe { stats.assume_init() };
+    let block_size = if stats.f_frsize == 0 {
+        stats.f_bsize as u64
+    } else {
+        stats.f_frsize as u64
+    };
+    let total_bytes = (stats.f_blocks as u64).saturating_mul(block_size);
+    let free_bytes = (stats.f_bfree as u64).saturating_mul(block_size);
+    let available_bytes = (stats.f_bavail as u64)
+        .saturating_mul(block_size)
+        .min(total_bytes);
+
+    Some(DiskStats {
+        total_bytes,
+        available_bytes,
+        used_bytes: total_bytes.saturating_sub(free_bytes),
+    })
+}
+
+#[cfg(not(unix))]
+fn read_disk(_path: &Path) -> Option<DiskStats> {
+    None
 }
 
 fn read_trim(path: &str) -> Option<String> {
@@ -88,4 +132,19 @@ fn read_temperature() -> Option<f64> {
     PATHS
         .iter()
         .find_map(|path| read_trim(path).and_then(|text| parse_temperature(&text)))
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::read_disk;
+    use std::path::Path;
+
+    #[test]
+    fn reads_disk_capacity_for_existing_filesystem() {
+        let disk = read_disk(Path::new("/")).expect("root filesystem stats should be available");
+
+        assert!(disk.total_bytes > 0);
+        assert!(disk.available_bytes <= disk.total_bytes);
+        assert!(disk.used_bytes <= disk.total_bytes);
+    }
 }
