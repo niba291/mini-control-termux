@@ -144,6 +144,8 @@ export const TEXT = {
   },
   media: {
     openNewTab: "Abrir en nueva pestaña",
+    previous: "Medio anterior",
+    next: "Medio siguiente",
   },
   terminal: {
     prompt: `${ENV.terminalPrompt} `,

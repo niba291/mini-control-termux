@@ -14,13 +14,27 @@ import { ENV } from "@/config/env";
 export default function Home() {
   const [currentPath, setCurrentPath] = useState(ENV.initialPath);
   const [selectedFile, setSelectedFile] = useState<FileEntry | null>(null);
+  const [mediaEntries, setMediaEntries] = useState<FileEntry[]>([]);
   const [terminalOpen, setTerminalOpen] = useState(ENV.terminalOpen);
+
+  const handleFileSelect = useCallback(
+    (entry: FileEntry, entries: FileEntry[]) => {
+      setSelectedFile(entry);
+      setMediaEntries(entries);
+    },
+    []
+  );
+
+  const closeViewer = useCallback(() => {
+    setSelectedFile(null);
+    setMediaEntries([]);
+  }, []);
 
   const navigate = useCallback((path: string) => {
     window.history.pushState(null, "", `?path=${encodeURIComponent(path)}`);
     setCurrentPath(path);
-    setSelectedFile(null);
-  }, []);
+    closeViewer();
+  }, [closeViewer]);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -32,12 +46,12 @@ export default function Home() {
         new URLSearchParams(window.location.search).get("path") ||
         ENV.initialPath;
       setCurrentPath(p);
-      setSelectedFile(null);
+      closeViewer();
     };
 
     window.addEventListener("popstate", handlePop);
     return () => window.removeEventListener("popstate", handlePop);
-  }, []);
+  }, [closeViewer]);
 
   const mediaType = selectedFile ? getMediaType(selectedFile.name) : "none";
 
@@ -47,13 +61,13 @@ export default function Home() {
     const handleEscape = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         event.preventDefault();
-        setSelectedFile(null);
+        closeViewer();
       }
     };
 
     window.addEventListener("keydown", handleEscape);
     return () => window.removeEventListener("keydown", handleEscape);
-  }, [selectedFile]);
+  }, [selectedFile, closeViewer]);
 
   return (
     <div className="flex h-screen overflow-hidden bg-canvas text-foreground">
@@ -69,7 +83,7 @@ export default function Home() {
           <FileList
             path={currentPath}
             onNavigate={navigate}
-            onFileSelect={setSelectedFile}
+            onFileSelect={handleFileSelect}
           />
         </div>
 
@@ -101,12 +115,14 @@ export default function Home() {
             mediaType === "audio" ? (
               <MediaViewer
                 entry={selectedFile}
-                onClose={() => setSelectedFile(null)}
+                entries={mediaEntries}
+                onNavigate={setSelectedFile}
+                onClose={closeViewer}
               />
             ) : (
               <FileEditor
                 entry={selectedFile}
-                onClose={() => setSelectedFile(null)}
+                onClose={closeViewer}
               />
             )}
           </div>

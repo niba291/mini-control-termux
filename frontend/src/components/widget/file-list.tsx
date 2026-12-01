@@ -13,7 +13,7 @@ import ErrorState from "@/components/ui/error-state";
 import Input from "@/components/ui/input";
 import ListItem from "@/components/ui/list-item";
 import MenuPanel from "@/components/ui/menu-panel";
-import { formatBytes } from "@/utils/media";
+import { formatBytes, getMediaType } from "@/utils/media";
 import { TEXT } from "@/config/texts";
 import { buildBreadcrumbs, getParentPath } from "@/utils/paths";
 import { useFileListing } from "@/hooks/use-file-listing";
@@ -32,7 +32,7 @@ import {
 interface FileListProps {
   path: string;
   onNavigate: (path: string) => void;
-  onFileSelect: (entry: FileEntry) => void;
+  onFileSelect: (entry: FileEntry, mediaEntries: FileEntry[]) => void;
 }
 
 interface SortHeaderProps {
@@ -83,6 +83,10 @@ export default function FileList({ path, onNavigate, onFileSelect }: FileListPro
     typeFilter,
   });
   const { sortedEntries, sort, toggleSort } = useFileSort(filteredEntries);
+  const navigableMedia = sortedEntries.filter((entry) => {
+    const type = getMediaType(entry.name);
+    return !entry.is_dir && (type === "image" || type === "video");
+  });
   const {
     clipboard,
     setClipboard,
@@ -382,7 +386,9 @@ export default function FileList({ path, onNavigate, onFileSelect }: FileListPro
                 key={entry.path}
                 entry={entry}
                 onEnter={(e) => onNavigate(e.path)}
-                onSelect={onFileSelect}
+                onSelect={(selectedEntry) =>
+                  onFileSelect(selectedEntry, navigableMedia)
+                }
                 onRequestMenu={openEntryMenu}
                 onDropEntry={handleDropEntry}
                 isCut={clipboard?.path === entry.path}
