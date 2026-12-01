@@ -13,7 +13,6 @@ interface MediaViewerProps {
 
 export default function MediaViewer({ entry, onClose }: MediaViewerProps) {
   const type = getMediaType(entry.name);
-  const isVideo = type === "video";
   const contentUrl = `${API_BASE_URL}/api/files/content?path=${encodeURIComponent(
     entry.path
   )}`;
@@ -23,19 +22,15 @@ export default function MediaViewer({ entry, onClose }: MediaViewerProps) {
       title={entry.name}
       path={entry.path}
       icon={type === "video" ? "🎬" : type === "audio" ? "🎵" : "🖼️"}
-      className={isVideo ? "border-0 rounded-none bg-transparent shadow-none" : undefined}
-      headerClassName={isVideo ? "bg-transparent" : undefined}
-      footerClassName={isVideo ? "bg-transparent" : undefined}
+      className="border-0 rounded-none bg-transparent shadow-none"
+      headerClassName="bg-transparent"
+      footerClassName="bg-transparent"
       actions={
         <Button variant="ghost" size="xs" onClick={onClose}>
           {TEXT.common.close}
         </Button>
       }
-      bodyClassName={
-        isVideo
-          ? "bg-black flex items-center justify-center overflow-hidden"
-          : "bg-terminal-bg flex items-center justify-center p-4 overflow-auto"
-      }
+      bodyClassName="bg-black flex items-center justify-center overflow-hidden"
       footer={
         <>
           <span className="font-mono text-muted capitalize">{type}</span>
@@ -63,7 +58,7 @@ export default function MediaViewer({ entry, onClose }: MediaViewerProps) {
         <img
           src={contentUrl}
           alt={entry.name}
-          className="max-w-full max-h-full object-contain rounded-md border border-terminal-border bg-terminal-panel/30"
+          className="max-w-full max-h-full object-contain"
           onError={(e) => {
             const target = e.target as HTMLImageElement;
             target.style.display = "none";
