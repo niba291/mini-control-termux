@@ -64,6 +64,7 @@ export const TEXT = {
     cannotUndo: "Esta acción no se puede deshacer.",
     dropFiles: "Suelta archivos o carpetas para subirlos aquí",
     uploads: "Subidas",
+    preparingUploads: "Preparando archivos…",
     filesSelected: (count: number) => `${count} archivos seleccionados`,
     uploadComplete: "Subida completada",
     uploadFailed: "Subida fallida",

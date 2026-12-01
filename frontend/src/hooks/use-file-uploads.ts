@@ -28,6 +28,7 @@ export function useFileUploads(
   const [uploading, setUploading] = useState(false);
   const [folderPickerOpen, setFolderPickerOpen] = useState(false);
   const [uploadJobs, setUploadJobs] = useState<UploadJob[]>([]);
+  const [preparingDrop, setPreparingDrop] = useState(false);
   const [dragOverFiles, setDragOverFiles] = useState(false);
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [uploadError, setUploadError] = useState<string | null>(null);
@@ -220,10 +221,15 @@ export function useFileUploads(
       .filter((entry): entry is FileSystemEntry => entry !== null);
 
     if (entries.length > 0) {
+      setPreparingDrop(true);
       void collectDroppedEntries(entries).then((files) =>
-        uploadFilesInBackground(files)
+        files.length > 0
+          ? uploadFilesInBackground(files)
+          : Promise.resolve()
       ).catch((err: unknown) => {
         onError(err instanceof Error ? err.message : TEXT.error.uploadFile);
+      }).finally(() => {
+        setPreparingDrop(false);
       });
       return;
     }
@@ -238,6 +244,7 @@ export function useFileUploads(
   return {
     uploading,
     uploadJobs,
+    preparingDrop,
     dragOverFiles,
     selectedFile,
     selectedFiles,

@@ -112,6 +112,7 @@ export default function FileList({ path, onNavigate, onFileSelect }: FileListPro
   const {
     uploading,
     uploadJobs,
+    preparingDrop,
     dragOverFiles,
     selectedFiles,
     uploadError,
@@ -157,6 +158,18 @@ export default function FileList({ path, onNavigate, onFileSelect }: FileListPro
   const [newMenuOpen, setNewMenuOpen] = useState(false);
 
   const breadcrumbs = useMemo(() => buildBreadcrumbs(path), [path]);  
+
+  const uploadTotalBytes = uploadJobs.reduce((total, job) => total + job.size, 0);
+  const uploadLoadedBytes = uploadJobs.reduce(
+    (total, job) => total + job.loaded,
+    0
+  );
+  const uploadProgress = uploadTotalBytes > 0
+    ? Math.min(100, Math.round((uploadLoadedBytes / uploadTotalBytes) * 100))
+    : 0;
+  const completedUploads = uploadJobs.filter(
+    (job) => job.status === "completed"
+  ).length;
 
   const handleDownload = (entry: FileEntry) => {
     downloadFile(entry.path, entry.name);
@@ -622,8 +635,8 @@ export default function FileList({ path, onNavigate, onFileSelect }: FileListPro
         </div>
       )}
 
-      {uploadJobs.length > 0 && (
-        <div className="fixed right-4 top-4 z-80 w-[min(360px,calc(100vw-2rem))] space-y-2">
+      {(uploadJobs.length > 0 || preparingDrop) && (
+        <div className="fixed bottom-4 left-4 z-80 max-h-[min(60vh,32rem)] w-[min(360px,calc(100vw-2rem))] space-y-2 overflow-y-auto">
           <div className="flex items-center justify-between px-1 text-xs font-medium text-muted">
             <span>{TEXT.message.uploads}</span>
             <Button
@@ -635,6 +648,39 @@ export default function FileList({ path, onNavigate, onFileSelect }: FileListPro
               {TEXT.message.clearUploads}
             </Button>
           </div>
+          {preparingDrop && uploadJobs.length === 0 && (
+            <div className="rounded-xl border border-border bg-surface/95 p-3 text-xs text-muted shadow-2xl backdrop-blur">
+              <span className="animate-pulse">{TEXT.message.preparingUploads}</span>
+              <div
+                className="mt-2 h-1.5 overflow-hidden rounded-full bg-surface-active"
+                role="progressbar"
+                aria-label={TEXT.message.uploads}
+              >
+                <div className="h-full w-1/3 animate-pulse rounded-full bg-primary-solid" />
+              </div>
+            </div>
+          )}
+          {uploadJobs.length > 0 && (
+            <div className="rounded-xl border border-border bg-surface/95 p-3 shadow-2xl backdrop-blur">
+              <div className="mb-1.5 flex items-center justify-between gap-3 text-[10px] text-muted">
+                <span>{completedUploads} / {uploadJobs.length} archivos</span>
+                <span>{formatBytes(uploadLoadedBytes)} / {formatBytes(uploadTotalBytes)}</span>
+              </div>
+              <div
+                className="h-1.5 overflow-hidden rounded-full bg-surface-active"
+                role="progressbar"
+                aria-label={TEXT.message.uploads}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={uploadProgress}
+              >
+                <div
+                  className="h-full rounded-full bg-primary-solid transition-[width] duration-200"
+                  style={{ width: `${uploadProgress}%` }}
+                />
+              </div>
+            </div>
+          )}
           {uploadJobs.map((job) => (
             <div key={job.id} className="rounded-xl border border-border bg-surface/95 p-3 shadow-2xl backdrop-blur">
               <div className="flex items-center gap-3">
