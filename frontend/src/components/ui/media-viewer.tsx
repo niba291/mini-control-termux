@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
-import { API_BASE_URL, downloadFile, FileEntry } from "@/utils/api";
+import { downloadFile, FileEntry } from "@/utils/api";
 import { getMediaType } from "@/utils/media";
 import { TEXT } from "@/config/texts";
 import Button from "@/components/ui/button";
@@ -41,7 +41,7 @@ export default function MediaViewer({
   const previousEntry = mediaIndex > 0 ? entries[mediaIndex - 1] : null;
   const nextEntry = mediaIndex >= 0 ? entries[mediaIndex + 1] : null;
   const canNavigate = type === "image" || type === "video" || type === "audio";
-  const contentUrl = `${API_BASE_URL}/api/files/content?path=${encodeURIComponent(
+  const contentUrl = `/api/files/content?path=${encodeURIComponent(
     entry.path
   )}`;
 

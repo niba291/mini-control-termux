@@ -12,7 +12,7 @@ import {
   startService,
   stopService,
 } from "@/utils/terminal";
-import { API_BASE_URL, listFiles } from "@/utils/api";
+import { listFiles } from "@/utils/api";
 import {
   COMMAND_CATALOG,
   PATH_COMMANDS,
@@ -488,7 +488,7 @@ export default function Terminal({ cwd }: TerminalProps) {
     token: number,
     attempt: number
   ) => {
-    const url = `${API_BASE_URL}/api/services/${encodeURIComponent(
+    const url = `/api/services/${encodeURIComponent(
       serviceName
     )}/logs/stream`;
 

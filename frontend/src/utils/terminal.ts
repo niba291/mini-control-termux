@@ -1,5 +1,4 @@
 import { ENV } from "@/config/env";
-import { API_BASE_URL } from "@/utils/api";
 
 export interface ServiceRecord {
   name: string;
@@ -26,7 +25,7 @@ export interface StartRequest {
 }
 
 export async function listServices(): Promise<ServiceRecord[]> {
-  const res = await fetch(`${API_BASE_URL}/api/services`);
+  const res = await fetch(`/api/services`);
   if (!res.ok) {
     const text = await res.text().catch(() => "");
     throw new Error(`Error de API ${res.status}: ${text || res.statusText}`);
@@ -36,7 +35,7 @@ export async function listServices(): Promise<ServiceRecord[]> {
 }
 
 export async function startService(request: StartRequest): Promise<ServiceRecord> {
-  const res = await fetch(`${API_BASE_URL}/api/services`, {
+  const res = await fetch(`/api/services`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(request),
@@ -49,7 +48,7 @@ export async function startService(request: StartRequest): Promise<ServiceRecord
 }
 
 export async function stopService(name: string): Promise<ServiceRecord> {
-  const res = await fetch(`${API_BASE_URL}/api/services/${encodeURIComponent(name)}/stop`, {
+  const res = await fetch(`/api/services/${encodeURIComponent(name)}/stop`, {
     method: "POST",
   });
   if (!res.ok) {
@@ -60,7 +59,7 @@ export async function stopService(name: string): Promise<ServiceRecord> {
 }
 
 export async function deleteService(name: string): Promise<void> {
-  const res = await fetch(`${API_BASE_URL}/api/services/${encodeURIComponent(name)}`, {
+  const res = await fetch(`/api/services/${encodeURIComponent(name)}`, {
     method: "DELETE",
   });
   if (!res.ok) {
@@ -73,7 +72,7 @@ export async function getServiceLogs(
   name: string,
   lines = ENV.terminalLogLines
 ): Promise<LogLine[]> {
-  const url = new URL(`${API_BASE_URL}/api/services/${encodeURIComponent(name)}/logs`);
+  const url = new URL(`/api/services/${encodeURIComponent(name)}/logs`);
   url.searchParams.set("lines", String(lines));
   const res = await fetch(url.toString());
   if (!res.ok) {

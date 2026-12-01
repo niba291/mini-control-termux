@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { API_BASE_URL, FileEntry } from "@/utils/api";
+import { FileEntry } from "@/utils/api";
 import { getFileIcon, getMediaType } from "@/utils/media";
 
 interface MediaThumbnailProps {
@@ -10,7 +10,7 @@ interface MediaThumbnailProps {
 }
 
 function getContentUrl(path: string) {
-  const url = new URL(`${API_BASE_URL}/api/files/content`);
+  const url = new URL(`/api/files/content`);
   url.searchParams.set("path", path);
   return url.toString();
 }
