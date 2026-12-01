@@ -9,6 +9,7 @@ const VIEW_OPTIONS_KEY = `${ENV.storagePrefix}:view-options`;
 interface StoredViewOptions {
   showHidden: boolean;
   typeFilter: FileTypeFilter;
+  viewMode: "list" | "grid";
 }
 
 function readStoredViewOptions(): Partial<StoredViewOptions> | null {
@@ -31,6 +32,7 @@ function writeStoredViewOptions(options: StoredViewOptions) {
 export function useFileViewOptions() {
   const [showHidden, setShowHidden] = useState(ENV.showHidden);
   const [typeFilter, setTypeFilter] = useState<FileTypeFilter>(ENV.typeFilter);
+  const [viewMode, setViewMode] = useState<"list" | "grid">("list");
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
@@ -43,6 +45,9 @@ export function useFileViewOptions() {
         if (stored.typeFilter) {
           setTypeFilter(stored.typeFilter);
         }
+        if (stored.viewMode === "list" || stored.viewMode === "grid") {
+          setViewMode(stored.viewMode);
+        }
       }
 
       setLoaded(true);
@@ -53,8 +58,15 @@ export function useFileViewOptions() {
 
   useEffect(() => {
     if (!loaded) return;
-    writeStoredViewOptions({ showHidden, typeFilter });
-  }, [showHidden, typeFilter, loaded]);
+    writeStoredViewOptions({ showHidden, typeFilter, viewMode });
+  }, [showHidden, typeFilter, viewMode, loaded]);
 
-  return { showHidden, setShowHidden, typeFilter, setTypeFilter };
+  return {
+    showHidden,
+    setShowHidden,
+    typeFilter,
+    setTypeFilter,
+    viewMode,
+    setViewMode,
+  };
 }

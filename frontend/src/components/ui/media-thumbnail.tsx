@@ -6,6 +6,7 @@ import { getFileIcon, getMediaType } from "@/utils/media";
 
 interface MediaThumbnailProps {
   entry: FileEntry;
+  size?: "list" | "grid";
 }
 
 function getContentUrl(path: string) {
@@ -14,7 +15,10 @@ function getContentUrl(path: string) {
   return url.toString();
 }
 
-export default function MediaThumbnail({ entry }: MediaThumbnailProps) {
+export default function MediaThumbnail({
+  entry,
+  size = "list",
+}: MediaThumbnailProps) {
   const type = entry.is_dir ? "none" : getMediaType(entry.name);
   const contentUrl = getContentUrl(entry.path);
   const thumbnailRef = useRef<HTMLSpanElement>(null);
@@ -90,7 +94,13 @@ export default function MediaThumbnail({ entry }: MediaThumbnailProps) {
 
   if (type !== "image" && type !== "video") {
     return (
-      <span className="text-lg leading-none select-none shrink-0">
+      <span
+        className={
+          size === "grid"
+            ? "flex h-28 w-full shrink-0 items-center justify-center text-5xl leading-none select-none"
+            : "text-lg leading-none select-none shrink-0"
+        }
+      >
         {getFileIcon(entry.name, entry.is_dir)}
       </span>
     );
@@ -99,7 +109,11 @@ export default function MediaThumbnail({ entry }: MediaThumbnailProps) {
   return (
     <span
       ref={thumbnailRef}
-      className="relative flex h-11 w-14 shrink-0 items-center justify-center overflow-hidden rounded-sm bg-surface-active"
+      className={
+        size === "grid"
+          ? "relative flex aspect-[4/3] w-full shrink-0 items-center justify-center overflow-hidden rounded-sm bg-surface-active"
+          : "relative flex h-11 w-14 shrink-0 items-center justify-center overflow-hidden rounded-sm bg-surface-active"
+      }
     >
       {showImage ? (
         // eslint-disable-next-line @next/next/no-img-element

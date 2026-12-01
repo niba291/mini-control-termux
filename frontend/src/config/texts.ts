@@ -85,6 +85,9 @@ export const TEXT = {
   },
   viewOptions: {
     title: "Vista",
+    layout: "Diseño de archivos",
+    listView: "Vista de lista",
+    gridView: "Vista de cuadrícula",
     showHidden: "Mostrar ocultos",
     hiddenHint: "Archivos y carpetas que empiezan por «.»",
     fileType: "Tipo de archivo",

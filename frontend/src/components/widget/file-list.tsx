@@ -74,8 +74,14 @@ function SortHeader({
 
 export default function FileList({ path, onNavigate, onFileSelect }: FileListProps) {
   const { entries, loading, error, setError, reload } = useFileListing(path);
-  const { showHidden, setShowHidden, typeFilter, setTypeFilter } =
-    useFileViewOptions();
+  const {
+    showHidden,
+    setShowHidden,
+    typeFilter,
+    setTypeFilter,
+    viewMode,
+    setViewMode,
+  } = useFileViewOptions();
   const { search, setSearch, filteredEntries } = useFileSearch({
     entries,
     path,
@@ -226,6 +232,40 @@ export default function FileList({ path, onNavigate, onFileSelect }: FileListPro
         </div>
 
         <div className="ml-auto flex items-center gap-2">
+          <div
+            className="flex items-center rounded-md border border-border-control p-0.5"
+            role="group"
+            aria-label={TEXT.viewOptions.layout}
+          >
+            <button
+              type="button"
+              className={`flex h-8 w-8 items-center justify-center rounded text-base transition-colors ${
+                viewMode === "list"
+                  ? "bg-surface-active text-foreground"
+                  : "text-muted hover:bg-surface-hover"
+              }`}
+              onClick={() => setViewMode("list")}
+              aria-label={TEXT.viewOptions.listView}
+              title={TEXT.viewOptions.listView}
+              aria-pressed={viewMode === "list"}
+            >
+              ☷
+            </button>
+            <button
+              type="button"
+              className={`flex h-8 w-8 items-center justify-center rounded text-base transition-colors ${
+                viewMode === "grid"
+                  ? "bg-surface-active text-foreground"
+                  : "text-muted hover:bg-surface-hover"
+              }`}
+              onClick={() => setViewMode("grid")}
+              aria-label={TEXT.viewOptions.gridView}
+              title={TEXT.viewOptions.gridView}
+              aria-pressed={viewMode === "grid"}
+            >
+              ▦
+            </button>
+          </div>
           <ViewOptions
             showHidden={showHidden}
             onShowHiddenChange={setShowHidden}
@@ -336,30 +376,32 @@ export default function FileList({ path, onNavigate, onFileSelect }: FileListPro
               }
             }}
           >
-            <div className="grid grid-cols-[1fr_110px_190px_40px] gap-4 px-4 py-2.5 border-b border-border-subtle">
-              <SortHeader
-                field="name"
-                label={TEXT.label.name}
-                activeField={sort.field}
-                direction={sort.direction}
-                onSort={toggleSort}
-              />
-              <SortHeader
-                field="size"
-                label={TEXT.label.size}
-                activeField={sort.field}
-                direction={sort.direction}
-                onSort={toggleSort}
-              />
-              <SortHeader
-                field="modified"
-                label={TEXT.label.modified}
-                activeField={sort.field}
-                direction={sort.direction}
-                onSort={toggleSort}
-              />
-              <span></span>
-            </div>
+            {viewMode === "list" && (
+              <div className="grid grid-cols-[1fr_110px_190px_40px] gap-4 px-4 py-2.5 border-b border-border-subtle">
+                <SortHeader
+                  field="name"
+                  label={TEXT.label.name}
+                  activeField={sort.field}
+                  direction={sort.direction}
+                  onSort={toggleSort}
+                />
+                <SortHeader
+                  field="size"
+                  label={TEXT.label.size}
+                  activeField={sort.field}
+                  direction={sort.direction}
+                  onSort={toggleSort}
+                />
+                <SortHeader
+                  field="modified"
+                  label={TEXT.label.modified}
+                  activeField={sort.field}
+                  direction={sort.direction}
+                  onSort={toggleSort}
+                />
+                <span></span>
+              </div>
+            )}
 
             {filteredEntries.length === 0 && !loading && (
               <EmptyState>
@@ -371,19 +413,28 @@ export default function FileList({ path, onNavigate, onFileSelect }: FileListPro
               </EmptyState>
             )}
 
-            {sortedEntries.map((entry) => (
-              <FileItem
-                key={entry.path}
-                entry={entry}
-                onEnter={(e) => onNavigate(e.path)}
-                onSelect={(selectedEntry) =>
-                  onFileSelect(selectedEntry, navigableMedia)
-                }
-                onRequestMenu={openEntryMenu}
-                onDropEntry={handleDropEntry}
-                isCut={clipboard?.path === entry.path}
-              />
-            ))}
+            <div
+              className={
+                viewMode === "grid"
+                  ? "grid grid-cols-[repeat(auto-fill,minmax(160px,1fr))] gap-3"
+                  : undefined
+              }
+            >
+              {sortedEntries.map((entry) => (
+                <FileItem
+                  key={entry.path}
+                  entry={entry}
+                  viewMode={viewMode}
+                  onEnter={(e) => onNavigate(e.path)}
+                  onSelect={(selectedEntry) =>
+                    onFileSelect(selectedEntry, navigableMedia)
+                  }
+                  onRequestMenu={openEntryMenu}
+                  onDropEntry={handleDropEntry}
+                  isCut={clipboard?.path === entry.path}
+                />
+              ))}
+            </div>
           </div>
         )}
       </div>

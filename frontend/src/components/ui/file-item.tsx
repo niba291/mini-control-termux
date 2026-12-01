@@ -14,6 +14,7 @@ interface FileItemProps {
   onRequestMenu?: (entry: FileEntry, x: number, y: number) => void;
   onDropEntry?: (source: FileEntry, target: FileEntry) => void;
   isCut?: boolean;
+  viewMode?: "list" | "grid";
 }
 
 export default function FileItem({
@@ -23,6 +24,7 @@ export default function FileItem({
   onRequestMenu,
   onDropEntry,
   isCut = false,
+  viewMode = "list",
 }: FileItemProps) {
   const isDir = entry.is_dir;
   const [isDragging, setIsDragging] = useState(false);
@@ -98,7 +100,9 @@ export default function FileItem({
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
       className={cn(
-        "grid grid-cols-[1fr_110px_190px_40px] gap-4 px-4 py-2.5 items-center border-b border-border-subtle hover:bg-surface-hover cursor-pointer transition-colors group",
+        viewMode === "list"
+          ? "grid grid-cols-[1fr_110px_190px_40px] gap-4 px-4 py-2.5 items-center border-b border-border-subtle hover:bg-surface-hover cursor-pointer transition-colors group"
+          : "relative flex min-w-0 flex-col gap-2 rounded-md border border-border-subtle p-2.5 hover:bg-surface-hover cursor-pointer transition-colors group",
         (isDragging || isCut) && "opacity-50",
         isDropTarget && "ring-2 ring-inset ring-primary bg-primary-soft"
       )}
@@ -115,22 +119,41 @@ export default function FileItem({
       tabIndex={0}
       aria-label={entry.name}
     >
-      <div className="flex items-center gap-3 min-w-0">
-        <MediaThumbnail entry={entry} />
-        <span className="truncate text-sm text-foreground">
-          {entry.name}
-        </span>
-      </div>
+      {viewMode === "list" ? (
+        <>
+          <div className="flex items-center gap-3 min-w-0">
+            <MediaThumbnail entry={entry} />
+            <span className="truncate text-sm text-foreground">
+              {entry.name}
+            </span>
+          </div>
 
-      <span className="text-xs text-muted truncate">
-        {isDir ? "—" : formatBytes(entry.size)}
-      </span>
+          <span className="text-xs text-muted truncate">
+            {isDir ? "—" : formatBytes(entry.size)}
+          </span>
 
-      <span className="text-xs text-muted truncate">
-        {formatDate(entry.modified)}
-      </span>
+          <span className="text-xs text-muted truncate">
+            {formatDate(entry.modified)}
+          </span>
+        </>
+      ) : (
+        <>
+          <MediaThumbnail entry={entry} size="grid" />
+          <div className="flex min-w-0 items-start justify-between gap-2">
+            <span className="line-clamp-2 min-w-0 text-sm text-foreground">
+              {entry.name}
+            </span>
+            <span className="shrink-0 text-[11px] text-muted">
+              {isDir ? "" : formatBytes(entry.size)}
+            </span>
+          </div>
+          <span className="truncate text-[11px] text-muted">
+            {formatDate(entry.modified)}
+          </span>
+        </>
+      )}
 
-      <div className="flex justify-center">
+      <div className={cn("flex justify-center", viewMode === "grid" && "absolute right-2 top-2")}>
         <Button
           onClick={handleMenuButton}
           variant="ghost"
