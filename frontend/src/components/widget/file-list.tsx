@@ -15,7 +15,7 @@ import ListItem from "@/components/ui/list-item";
 import MenuPanel from "@/components/ui/menu-panel";
 import { formatBytes, getMediaType } from "@/utils/media";
 import { TEXT } from "@/config/texts";
-import { buildBreadcrumbs, getParentPath } from "@/utils/paths";
+import { buildBreadcrumbs } from "@/utils/paths";
 import { useFileListing } from "@/hooks/use-file-listing";
 import { useFileViewOptions } from "@/hooks/use-file-view-options";
 import { useFileSearch } from "@/hooks/use-file-search";
@@ -144,8 +144,7 @@ export default function FileList({ path, onNavigate, onFileSelect }: FileListPro
 
   const [newMenuOpen, setNewMenuOpen] = useState(false);
 
-  const breadcrumbs = useMemo(() => buildBreadcrumbs(path), [path]);
-  const parentPath = getParentPath(path);
+  const breadcrumbs = useMemo(() => buildBreadcrumbs(path), [path]);  
 
   const handleDownload = (entry: FileEntry) => {
     downloadFile(entry.path, entry.name);
@@ -301,15 +300,6 @@ export default function FileList({ path, onNavigate, onFileSelect }: FileListPro
               cargando…
             </span>
           )}
-          <Button
-            variant="secondary"
-            size="sm"
-            pill
-            onClick={() => parentPath && onNavigate(parentPath)}
-            disabled={!parentPath || loading}
-          >
-            ⬆ {TEXT.button.upLevel}
-          </Button>
         </div>
       </div>
 
