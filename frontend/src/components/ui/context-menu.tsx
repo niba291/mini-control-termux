@@ -65,7 +65,7 @@ export default function ContextMenu({ x, y, items, onClose }: ContextMenuProps) 
     <div
       ref={ref}
       style={{ left: pos.x, top: pos.y }}
-      className="fixed z-[100] min-w-[190px] rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 shadow-2xl py-1.5"
+      className="fixed z-100 min-w-47.5 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 shadow-2xl py-1.5"
       onContextMenu={(e) => e.preventDefault()}
     >
       {items.map((item, index) => (

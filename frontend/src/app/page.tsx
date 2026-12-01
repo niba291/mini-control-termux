@@ -37,6 +37,20 @@ export default function Home() {
 
   const mediaType = selectedFile ? getMediaType(selectedFile.name) : "none";
 
+  useEffect(() => {
+    if (!selectedFile) return;
+
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setSelectedFile(null);
+      }
+    };
+
+    window.addEventListener("keydown", handleEscape);
+    return () => window.removeEventListener("keydown", handleEscape);
+  }, [selectedFile]);
+
   return (
     <div className="flex h-screen overflow-hidden bg-[#f8f9fa] dark:bg-zinc-950 text-zinc-800 dark:text-zinc-100">
       <Sidebar

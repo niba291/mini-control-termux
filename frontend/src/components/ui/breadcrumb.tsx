@@ -76,7 +76,7 @@ export default function Breadcrumb({
                 onDragOver={(e) => handleDragOver(e, item.path)}
                 onDragLeave={handleDragLeave}
                 onDrop={(e) => handleDrop(e, item.path)}
-                className={`px-2.5 py-1 text-zinc-800 dark:text-zinc-200 font-medium truncate max-w-[240px] rounded-full ${dropClasses(
+                className={`px-2.5 py-1 text-zinc-800 dark:text-zinc-200 font-medium truncate max-w-60 rounded-full ${dropClasses(
                   item.path
                 )}`}
               >
@@ -88,7 +88,7 @@ export default function Breadcrumb({
                 onDragOver={(e) => handleDragOver(e, item.path)}
                 onDragLeave={handleDragLeave}
                 onDrop={(e) => handleDrop(e, item.path)}
-                className={`px-2.5 py-1 rounded-full text-zinc-600 dark:text-zinc-400 hover:bg-zinc-200 dark:hover:bg-zinc-800 transition-colors truncate max-w-[200px] ${dropClasses(
+                className={`px-2.5 py-1 rounded-full text-zinc-600 dark:text-zinc-400 hover:bg-zinc-200 dark:hover:bg-zinc-800 transition-colors truncate max-w-50 ${dropClasses(
                   item.path
                 )}`}
               >

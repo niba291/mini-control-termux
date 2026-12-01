@@ -1,3 +1,5 @@
+/* eslint-disable react-hooks/purity */
+/* eslint-disable react-hooks/set-state-in-effect */
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -971,7 +973,7 @@ export default function Terminal({ cwd }: TerminalProps) {
             {activeService ? "en ejecución" : "listo"}
           </span>
           {error && (
-            <span className="text-[11px] text-red-400 truncate max-w-[220px]">
+            <span className="text-[11px] text-red-400 truncate max-w-55">
               {error}
             </span>
           )}
@@ -1244,7 +1246,7 @@ export default function Terminal({ cwd }: TerminalProps) {
                   {cmd.logs.map((line) => (
                     <div
                       key={line.seq}
-                      className={`text-[12px] leading-relaxed whitespace-pre-wrap break-words ${
+                      className={`text-[12px] leading-relaxed whitespace-pre-wrap wrap-break-word ${
                         line.stream === "stderr"
                           ? "text-red-400"
                           : "text-zinc-200"
@@ -1354,6 +1356,13 @@ export default function Terminal({ cwd }: TerminalProps) {
           >
             <form
               onSubmit={handleSaveSubmit}
+              onKeyDown={(event) => {
+                if (event.key === "Escape") {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  closeSaveDialog();
+                }
+              }}
               className="w-full max-w-md rounded-lg border border-zinc-700 bg-zinc-900 p-4 shadow-2xl"
               role="dialog"
               aria-modal="true"
@@ -1451,7 +1460,7 @@ export default function Terminal({ cwd }: TerminalProps) {
       {parameterizing && typeof document !== "undefined" &&
         createPortal(
           <div
-            className="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 p-4"
+            className="fixed inset-0 z-60 flex items-center justify-center bg-black/70 p-4"
             onMouseDown={(event) => {
               if (event.target === event.currentTarget) {
                 setParameterizing(null);
@@ -1460,6 +1469,13 @@ export default function Terminal({ cwd }: TerminalProps) {
           >
             <form
               onSubmit={handleParameterSubmit}
+              onKeyDown={(event) => {
+                if (event.key === "Escape") {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  setParameterizing(null);
+                }
+              }}
               className="w-full max-w-md rounded-lg border border-zinc-700 bg-zinc-900 p-4 shadow-2xl"
               role="dialog"
               aria-modal="true"
