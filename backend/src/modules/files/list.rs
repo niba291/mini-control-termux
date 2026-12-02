@@ -1,4 +1,6 @@
 use std::{
+    cmp::Ordering,
+    fs::Metadata,
     path::{Path, PathBuf},
     time::UNIX_EPOCH,
 };
@@ -10,6 +12,7 @@ use crate::core::error::AppError;
 use super::path::{io_error, resolve};
 
 pub const DEFAULT_PAGE_SIZE: usize = 200;
+
 pub const MAX_PAGE_SIZE: usize = 1000;
 
 #[derive(Debug, Clone, Copy)]
@@ -26,6 +29,62 @@ impl Pagination {
                 .unwrap_or(DEFAULT_PAGE_SIZE)
                 .clamp(1, MAX_PAGE_SIZE),
         }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SortKey {
+    Name,
+    Size,
+    Date,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SortDir {
+    Asc,
+    Desc,
+}
+
+impl SortKey {
+    fn default_dir(self) -> SortDir {
+        match self {
+            SortKey::Name => SortDir::Asc,
+            SortKey::Size | SortKey::Date => SortDir::Desc,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct Sort {
+    pub key: SortKey,
+    pub dir: SortDir,
+}
+
+impl Sort {
+    pub fn new(key: Option<&str>, order: Option<&str>) -> Result<Self, AppError> {
+        let key = match key.map(str::to_ascii_lowercase).as_deref() {
+            None | Some("name") => SortKey::Name,
+            Some("size") => SortKey::Size,
+            Some("date") | Some("modified") | Some("mtime") => SortKey::Date,
+            Some(other) => {
+                return Err(AppError::BadRequest(format!(
+                    "invalid `sort` value: {other} (expected name, size or date)"
+                )))
+            }
+        };
+
+        let dir = match order.map(str::to_ascii_lowercase).as_deref() {
+            Some("asc") => SortDir::Asc,
+            Some("desc") => SortDir::Desc,
+            None => key.default_dir(),
+            Some(other) => {
+                return Err(AppError::BadRequest(format!(
+                    "invalid `order` value: {other} (expected asc or desc)"
+                )))
+            }
+        };
+
+        Ok(Self { key, dir })
     }
 }
 
@@ -50,14 +109,36 @@ pub struct ListOutcome {
 
 struct PendingEntry {
     name: String,
+    name_lower: String,
     path: PathBuf,
     is_dir: bool,
+    metadata: Option<Metadata>,
+}
+
+impl PendingEntry {
+    fn size(&self) -> u64 {
+        match &self.metadata {
+            Some(metadata) if metadata.is_dir() => 0,
+            Some(metadata) => metadata.len(),
+            None => 0,
+        }
+    }
+
+    fn modified(&self) -> u64 {
+        self.metadata
+            .as_ref()
+            .and_then(|metadata| metadata.modified().ok())
+            .and_then(|time| time.duration_since(UNIX_EPOCH).ok())
+            .map(|duration| duration.as_secs())
+            .unwrap_or(0)
+    }
 }
 
 pub async fn list(
     root: &Path,
     path: Option<&str>,
     pagination: Pagination,
+    sort: Sort,
 ) -> Result<ListOutcome, AppError> {
     let requested = match path.filter(|path| !path.is_empty()) {
         Some(path) => resolve(root, path),
@@ -98,19 +179,25 @@ pub async fn list(
             .file_type()
             .await
             .map_err(|err| io_error(err, &entry.path()))?;
+        let name = entry.file_name().to_string_lossy().into_owned();
 
         pending.push(PendingEntry {
-            name: entry.file_name().to_string_lossy().into_owned(),
+            name_lower: name.to_lowercase(),
+            name,
             path: entry.path(),
             is_dir: file_type.is_dir(),
+            metadata: None,
         });
     }
 
-    pending.sort_by(|a, b| {
-        b.is_dir
-            .cmp(&a.is_dir)
-            .then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase()))
-    });
+    if sort.key != SortKey::Name {
+        for entry in &mut pending {
+            let metadata = fs::symlink_metadata(&entry.path).await.ok();
+            entry.metadata = metadata;
+        }
+    }
+
+    pending.sort_by(|a, b| compare(a, b, sort));
 
     let total = pending.len();
     let start = pagination
@@ -136,8 +223,31 @@ pub async fn list(
     })
 }
 
+fn compare(a: &PendingEntry, b: &PendingEntry, sort: Sort) -> Ordering {
+    let by_kind = b.is_dir.cmp(&a.is_dir);
+    if by_kind != Ordering::Equal {
+        return by_kind;
+    }
+
+    let by_key = match sort.key {
+        SortKey::Name => a.name_lower.cmp(&b.name_lower),
+        SortKey::Size => a.size().cmp(&b.size()),
+        SortKey::Date => a.modified().cmp(&b.modified()),
+    };
+
+    let by_key = match sort.dir {
+        SortDir::Asc => by_key,
+        SortDir::Desc => by_key.reverse(),
+    };
+
+    by_key.then_with(|| a.name_lower.cmp(&b.name_lower))
+}
+
 async fn describe(entry: PendingEntry) -> Result<DirEntry, AppError> {
-    let metadata = fs::symlink_metadata(&entry.path).await.ok();
+    let metadata = match entry.metadata {
+        Some(metadata) => Some(metadata),
+        None => fs::symlink_metadata(&entry.path).await.ok(),
+    };
 
     let is_dir = metadata
         .as_ref()

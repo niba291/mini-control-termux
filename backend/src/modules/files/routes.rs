@@ -19,7 +19,7 @@ use super::{
         DeleteQuery, DeleteResponse, FileEntry, ListQuery, ListResponse, MkdirResponse, PathQuery,
         RenameQuery, RenameResponse, UploadQuery, UploadResponse,
     },
-    list::{self, Pagination},
+    list::{self, Pagination, Sort},
     mkdir,
     range::{self, RangeSelection},
     rename, upload,
@@ -58,7 +58,8 @@ async fn list_dir(
         .map(|path| visible_path(&state, path))
         .transpose()?;
     let pagination = Pagination::new(list_query.page, list_query.page_size);
-    let outcome = list::list(state.root(), requested.as_deref(), pagination).await?;
+    let sort = Sort::new(list_query.sort.as_deref(), list_query.order.as_deref())?;
+    let outcome = list::list(state.root(), requested.as_deref(), pagination, sort).await?;
 
     Ok(Json(ListResponse {
         path: state

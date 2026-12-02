@@ -11,6 +11,8 @@ pub(super) struct PathQuery {
 pub(super) struct ListQuery {
     pub(super) page: Option<usize>,
     pub(super) page_size: Option<usize>,
+    pub(super) sort: Option<String>,
+    pub(super) order: Option<String>,
 }
 
 #[derive(Deserialize)]
