@@ -9,6 +9,15 @@ export interface FileEntry {
 export interface ListResponse {
   path: string;
   entries: FileEntry[];
+  total: number;
+  page: number;
+  page_size: number;
+  has_more: boolean;
+}
+
+export interface ListFilesOptions {
+  page?: number;
+  pageSize?: number;
 }
 
 export interface SystemInfo {
@@ -59,12 +68,21 @@ async function requestJson<T>(input: RequestInfo | URL, init?: RequestInit): Pro
   return (await res.json()) as T;
 }
 
-export async function listFiles(path?: string): Promise<ListResponse> {
+export async function listFiles(
+  path?: string,
+  options: ListFilesOptions = {}
+): Promise<ListResponse> {
   const url = new URL(`/api/files`, window.location.origin);
   if (path) {
     url.searchParams.set("path", path);
   }
-  return requestJson<ListResponse>(url);
+  if (options.page) {
+    url.searchParams.set("page", String(options.page));
+  }
+  if (options.pageSize) {
+    url.searchParams.set("page_size", String(options.pageSize));
+  }
+  return requestJson<ListResponse>(url, { cache: "no-store" });
 }
 
 export async function getSystemInfo(): Promise<SystemInfo> {

@@ -122,6 +122,7 @@ export const TEXT = {
     size: "Tamaño",
     modified: "Modificado",
     loading: "cargando…",
+    loadingMore: "cargando más…",
     emptyFolder: "Esta carpeta está vacía",
     noResults: (search: string) => `Sin resultados para "${search}"`,
     noFilterResults: "Ningún elemento coincide con los filtros de vista",

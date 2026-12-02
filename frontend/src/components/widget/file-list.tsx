@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { downloadFile, FileEntry } from "@/utils/api";
 import FileItem from "@/components/ui/file-item";
 import Breadcrumb from "@/components/ui/breadcrumb";
@@ -23,6 +23,7 @@ import { useFileUploads } from "@/hooks/use-file-uploads";
 import { useFileActions } from "@/hooks/use-file-actions";
 import { useFileMove } from "@/hooks/use-file-move";
 import { useContextMenu } from "@/hooks/use-context-menu";
+import { useInfiniteScroll } from "@/hooks/use-infinite-scroll";
 import {
   FileSortField,
   SortDirection,
@@ -73,7 +74,17 @@ function SortHeader({
 }
 
 export default function FileList({ path, onNavigate, onFileSelect }: FileListProps) {
-  const { entries, loading, error, setError, reload } = useFileListing(path);
+  const {
+    entries,
+    total,
+    hasMore,
+    loading,
+    loadingMore,
+    error,
+    setError,
+    reload,
+    loadMore,
+  } = useFileListing(path);
   const {
     showHidden,
     setShowHidden,
@@ -157,7 +168,22 @@ export default function FileList({ path, onNavigate, onFileSelect }: FileListPro
 
   const [newMenuOpen, setNewMenuOpen] = useState(false);
 
-  const breadcrumbs = useMemo(() => buildBreadcrumbs(path), [path]);  
+  const scrollContainerRef = useRef<HTMLDivElement>(null);
+  const loadMoreRef = useRef<HTMLDivElement>(null);
+
+  useInfiniteScroll({
+    rootRef: scrollContainerRef,
+    targetRef: loadMoreRef,
+    enabled: hasMore && !loading && !loadingMore && !error,
+    onLoadMore: loadMore,
+  });
+
+  const breadcrumbs = useMemo(() => buildBreadcrumbs(path), [path]);
+
+  const countLabel =
+    entries.length === total && filteredEntries.length === entries.length
+      ? TEXT.files.itemCount(total)
+      : TEXT.files.filteredCount(filteredEntries.length, total);
 
   const uploadTotalBytes = uploadJobs.reduce((total, job) => total + job.size, 0);
   const uploadLoadedBytes = uploadJobs.reduce(
@@ -370,11 +396,7 @@ export default function FileList({ path, onNavigate, onFileSelect }: FileListPro
         />
         <div className="flex items-center gap-2 shrink-0">
           <span className="text-[11px] text-muted whitespace-nowrap">
-            {filteredEntries.length === entries.length
-              ? `${entries.length} ${
-                  entries.length === 1 ? "elemento" : "elementos"
-                }`
-              : `${filteredEntries.length} de ${entries.length}`}
+            {countLabel}
           </span>
           {loading && (
             <span className="text-[10px] text-muted animate-pulse">
@@ -401,7 +423,7 @@ export default function FileList({ path, onNavigate, onFileSelect }: FileListPro
         </div>
       )}
 
-      <div className="flex-1 overflow-auto px-6 py-4">
+      <div ref={scrollContainerRef} className="flex-1 overflow-auto px-6 py-4">
         {error ? (
           <ErrorState message={error} onRetry={reload} />
         ) : (
@@ -444,15 +466,18 @@ export default function FileList({ path, onNavigate, onFileSelect }: FileListPro
               </div>
             )}
 
-            {filteredEntries.length === 0 && !loading && (
-              <EmptyState>
-                {search
-                  ? `Sin resultados para "${search}"`
-                  : entries.length > 0
-                  ? TEXT.message.noMatchingElements
-                  : TEXT.message.emptyFolder}
-              </EmptyState>
-            )}
+            {filteredEntries.length === 0 &&
+              !loading &&
+              !loadingMore &&
+              !hasMore && (
+                <EmptyState>
+                  {search
+                    ? TEXT.files.noResults(search)
+                    : entries.length > 0
+                      ? TEXT.files.noFilterResults
+                      : TEXT.files.emptyFolder}
+                </EmptyState>
+              )}
 
             <div
               className={
@@ -476,6 +501,24 @@ export default function FileList({ path, onNavigate, onFileSelect }: FileListPro
                 />
               ))}
             </div>
+
+            {hasMore && (
+              <div
+                ref={loadMoreRef}
+                className="h-px w-full"
+                aria-hidden="true"
+              />
+            )}
+
+            {loadingMore && (
+              <div
+                className="flex items-center justify-center py-4 text-xs text-muted"
+                role="status"
+                aria-live="polite"
+              >
+                <span className="animate-pulse">{TEXT.files.loadingMore}</span>
+              </div>
+            )}
           </div>
         )}
       </div>
