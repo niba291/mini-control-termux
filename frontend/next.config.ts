@@ -3,8 +3,8 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   /* config options here */
   experimental: {
-    agentFeedback: true,
-    middlewareClientMaxBodySize: "25mb"
+    agentFeedback: false,
+    proxyClientMaxBodySize: "25mb"
   },
   cacheComponents: true,
   partialPrefetching: true,
