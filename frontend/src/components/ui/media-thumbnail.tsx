@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { FileEntry } from "@/utils/api";
 import { getFileIcon, getMediaType } from "@/utils/media";
+import { getPdfThumbnail } from "@/utils/pdf-thumbnail";
 
 interface MediaThumbnailProps {
   entry: FileEntry;
@@ -25,23 +26,27 @@ export default function MediaThumbnail({
   const [videoThumbnail, setVideoThumbnail] = useState<string | null>(null);
   const [videoFailed, setVideoFailed] = useState(false);
   const [imageFailed, setImageFailed] = useState(false);
-  const [videoVisible, setVideoVisible] = useState(false);
+  const [visible, setVisible] = useState(false);
+  const [pdfThumbnail, setPdfThumbnail] = useState<string | null>(null);
+  const [pdfFailed, setPdfFailed] = useState(false);
 
   useEffect(() => {
-    if (type !== "video" || videoVisible || !thumbnailRef.current) return;
+    if ((type !== "video" && type !== "pdf") || visible || !thumbnailRef.current) {
+      return;
+    }
 
     const observer = new IntersectionObserver(([intersection]) => {
       if (!intersection.isIntersecting) return;
-      setVideoVisible(true);
+      setVisible(true);
       observer.disconnect();
     }, { rootMargin: "120px" });
 
     observer.observe(thumbnailRef.current);
     return () => observer.disconnect();
-  }, [type, videoVisible]);
+  }, [type, visible]);
 
   useEffect(() => {
-    if (type !== "video" || !videoVisible) return;
+    if (type !== "video" || !visible) return;
 
     let active = true;
     const video = document.createElement("video");
@@ -87,12 +92,32 @@ export default function MediaThumbnail({
       video.removeAttribute("src");
       video.load();
     };
-  }, [contentUrl, type, videoVisible]);
+  }, [contentUrl, type, visible]);
+
+  useEffect(() => {
+    if (type !== "pdf" || !visible) return;
+
+    let active = true;
+
+    void getPdfThumbnail(contentUrl).then((thumbnail) => {
+      if (!active) return;
+      if (thumbnail) {
+        setPdfThumbnail(thumbnail);
+      } else {
+        setPdfFailed(true);
+      }
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [contentUrl, type, visible]);
 
   const showImage = type === "image" && !imageFailed;
   const showVideo = type === "video" && videoThumbnail && !videoFailed;
+  const showPdf = type === "pdf" && pdfThumbnail && !pdfFailed;
 
-  if (type !== "image" && type !== "video") {
+  if (type !== "image" && type !== "video" && type !== "pdf") {
     return (
       <span
         className={
@@ -130,6 +155,13 @@ export default function MediaThumbnail({
           src={videoThumbnail}
           alt=""
           className="h-full w-full object-cover"
+        />
+      ) : showPdf ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={pdfThumbnail}
+          alt=""
+          className="h-full w-full object-cover object-top"
         />
       ) : (
         <span className="text-lg leading-none select-none">
