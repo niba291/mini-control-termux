@@ -32,36 +32,15 @@ export default function PdfViewer({ fileUrl, fileName }: PdfViewerProps) {
   });
   const [containerSize, setContainerSize] = useState({ width: 0, height: 0 });
   const [pageRatio, setPageRatio] = useState(0);
+  const [renderedPage, setRenderedPage] = useState({ fileUrl: "", page: 0 });
   const [isFullscreen, setIsFullscreen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+  const isFullscreenRef = useRef(false);
+  const pageRatioRef = useRef(0);
   const state = pdfState.fileUrl === fileUrl
     ? pdfState
     : { fileUrl, page: 1, pageCount: 0, zoom: 1, error: false };
-
-  useEffect(() => {
-    const container = containerRef.current;
-    if (!container) return;
-
-    const observer = new ResizeObserver(([entry]) => {
-      setContainerSize({
-        width: entry.contentRect.width,
-        height: entry.contentRect.height,
-      });
-    });
-    observer.observe(container);
-    return () => observer.disconnect();
-  }, []);
-
-  useEffect(() => {
-    const handleFullscreenChange = () => {
-      setIsFullscreen(document.fullscreenElement === rootRef.current);
-    };
-
-    document.addEventListener("fullscreenchange", handleFullscreenChange);
-    return () =>
-      document.removeEventListener("fullscreenchange", handleFullscreenChange);
-  }, []);
 
   const updateState = useCallback(
     (changes: Partial<Omit<PdfState, "fileUrl">>) => {
@@ -101,42 +80,85 @@ export default function PdfViewer({ fileUrl, fileName }: PdfViewerProps) {
     updateState({ zoom: Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom)) });
   };
 
-  const handlePageLoad = useCallback(
-    (page: { originalWidth: number; originalHeight: number }) => {
-      if (!page.originalWidth || !page.originalHeight) return;
-      setPageRatio(page.originalHeight / page.originalWidth);
-    },
-    []
-  );
-
-  const fitPage = useCallback(() => {
+  const fitZoomForRatio = useCallback((ratio: number) => {
     const container = containerRef.current;
-    if (!container || !pageRatio) return;
+    if (!container || !ratio) return null;
 
     const availableWidth = Math.max(1, container.clientWidth - 32);
     const availableHeight = Math.max(1, container.clientHeight - 32);
     const width = Math.max(240, Math.min(availableWidth, 1100));
-    const height = width * pageRatio;
+    const height = width * ratio;
     const zoom = Math.min(
       availableWidth / width,
       availableHeight / height
     );
 
-    updateState({
-      zoom: Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom)),
-    });
-  }, [pageRatio, updateState]);
+    return Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom));
+  }, []);
+
+  const handlePageLoad = useCallback(
+    (page: {
+      pageNumber: number;
+      originalWidth: number;
+      originalHeight: number;
+    }) => {
+      if (!page.originalWidth || !page.originalHeight) return;
+
+      const ratio = page.originalHeight / page.originalWidth;
+      pageRatioRef.current = ratio;
+      setPageRatio(ratio);
+
+      if (!isFullscreenRef.current) return;
+
+      const zoom = fitZoomForRatio(ratio);
+      if (zoom !== null) updateState({ zoom });
+    },
+    [fitZoomForRatio, updateState]
+  );
+
+  const handlePageRender = useCallback(
+    (page: { pageNumber: number }) => {
+      setRenderedPage({ fileUrl, page: page.pageNumber });
+    },
+    [fileUrl]
+  );
 
   useEffect(() => {
-    if (!isFullscreen) return;
-    fitPage();
-  }, [
-    isFullscreen,
-    state.page,
-    containerSize.width,
-    containerSize.height,
-    fitPage,
-  ]);
+    const container = containerRef.current;
+    if (!container) return;
+
+    const observer = new ResizeObserver(([entry]) => {
+      setContainerSize({
+        width: entry.contentRect.width,
+        height: entry.contentRect.height,
+      });
+
+      if (!isFullscreenRef.current) return;
+
+      const zoom = fitZoomForRatio(pageRatioRef.current);
+      if (zoom !== null) updateState({ zoom });
+    });
+
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, [fitZoomForRatio, updateState]);
+
+  useEffect(() => {
+    const handleFullscreenChange = () => {
+      const fullscreen = document.fullscreenElement === rootRef.current;
+      isFullscreenRef.current = fullscreen;
+      setIsFullscreen(fullscreen);
+
+      if (!fullscreen) return;
+
+      const zoom = fitZoomForRatio(pageRatioRef.current);
+      if (zoom !== null) updateState({ zoom });
+    };
+
+    document.addEventListener("fullscreenchange", handleFullscreenChange);
+    return () =>
+      document.removeEventListener("fullscreenchange", handleFullscreenChange);
+  }, [fitZoomForRatio, updateState]);
 
   const toggleFullscreen = useCallback(() => {
     const root = rootRef.current;
@@ -150,6 +172,8 @@ export default function PdfViewer({ fileUrl, fileName }: PdfViewerProps) {
   }, []);
 
   const pageWidth = Math.max(240, Math.min(containerSize.width - 32, 1100));
+  const pageReady =
+    renderedPage.fileUrl === fileUrl && renderedPage.page === state.page;
 
   return (
     <div
@@ -263,21 +287,35 @@ export default function PdfViewer({ fileUrl, fileName }: PdfViewerProps) {
             onLoadSuccess={handleDocumentLoad}
             onLoadError={() => updateState({ error: true })}
           >
-            <Page
-              pageNumber={state.page}
-              width={pageWidth}
-              scale={state.zoom}
-              renderTextLayer={false}
-              renderAnnotationLayer={false}
-              onLoadSuccess={handlePageLoad}
-              loading={
-                <div className="py-10 text-center text-sm text-white/75">
+            <div
+              className="relative flex items-center justify-center"
+              style={
+                pageRatio > 0
+                  ? {
+                      width: pageWidth * state.zoom,
+                      height: pageWidth * state.zoom * pageRatio,
+                    }
+                  : undefined
+              }
+            >
+              <Page
+                pageNumber={state.page}
+                width={pageWidth}
+                scale={state.zoom}
+                renderTextLayer={false}
+                renderAnnotationLayer={false}
+                onLoadSuccess={handlePageLoad}
+                onRenderSuccess={handlePageRender}
+                loading={null}
+                canvasBackground="#ffffff"
+                aria-label={`${fileName}, ${TEXT.media.pdfPage} ${state.page}`}
+              />
+              {!pageReady && (
+                <div className="absolute inset-0 flex items-center justify-center text-sm text-white/75">
                   {TEXT.media.pdfLoading}
                 </div>
-              }
-              canvasBackground="#ffffff"
-              aria-label={`${fileName}, ${TEXT.media.pdfPage} ${state.page}`}
-            />
+              )}
+            </div>
           </Document>
         )}
       </div>
