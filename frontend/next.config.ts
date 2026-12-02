@@ -4,6 +4,7 @@ const nextConfig: NextConfig = {
   /* config options here */
   experimental: {
     agentFeedback: true,
+    middlewareClientMaxBodySize: "25mb"
   },
   cacheComponents: true,
   partialPrefetching: true,
