@@ -45,6 +45,7 @@ pub struct ListOutcome {
     pub total: usize,
     pub page: usize,
     pub page_size: usize,
+    pub has_more: bool,
 }
 
 struct PendingEntry {
@@ -118,6 +119,7 @@ pub async fn list(
         .saturating_mul(pagination.size)
         .min(total);
     let end = start.saturating_add(pagination.size).min(total);
+    let has_more = end < total;
 
     let mut entries = Vec::with_capacity(end - start);
     for pending_entry in pending.into_iter().skip(start).take(end - start) {
@@ -130,6 +132,7 @@ pub async fn list(
         total,
         page: pagination.page,
         page_size: pagination.size,
+        has_more,
     })
 }
 

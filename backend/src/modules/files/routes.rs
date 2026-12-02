@@ -80,6 +80,7 @@ async fn list_dir(
         total: outcome.total,
         page: outcome.page,
         page_size: outcome.page_size,
+        has_more: outcome.has_more,
     }))
 }
 

@@ -47,6 +47,7 @@ pub(super) struct ListResponse {
     pub(super) total: usize,
     pub(super) page: usize,
     pub(super) page_size: usize,
+    pub(super) has_more: bool,
 }
 
 impl From<list::DirEntry> for FileEntry {
