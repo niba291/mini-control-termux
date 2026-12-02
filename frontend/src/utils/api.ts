@@ -60,7 +60,7 @@ async function requestJson<T>(input: RequestInfo | URL, init?: RequestInit): Pro
 }
 
 export async function listFiles(path?: string): Promise<ListResponse> {
-  const url = new URL(`/api/files`);
+  const url = new URL(`/api/files`, window.location.origin);
   if (path) {
     url.searchParams.set("path", path);
   }
@@ -74,7 +74,7 @@ export async function getSystemInfo(): Promise<SystemInfo> {
 }
 
 export async function getFileContent(path: string): Promise<string> {
-  const url = new URL(`/api/files/content`);
+  const url = new URL(`/api/files/content`, window.location.origin);
   url.searchParams.set("path", path);
 
   const res = await fetch(url.toString());
@@ -91,7 +91,7 @@ export async function saveFileContent(
   content: string,
   overwrite = true
 ): Promise<void> {
-  const url = new URL(`/api/files/content`);
+  const url = new URL(`/api/files/content`, window.location.origin);
   url.searchParams.set("path", path);
   if (overwrite) {
     url.searchParams.set("overwrite", "true");
@@ -110,7 +110,7 @@ export async function saveFileContent(
 }
 
 export async function createDirectory(path: string): Promise<void> {
-  const url = new URL(`/api/files/mkdir`);
+  const url = new URL(`/api/files/mkdir`, window.location.origin);
   url.searchParams.set("path", path);
 
   const res = await fetch(url.toString(), {
@@ -129,7 +129,7 @@ export async function uploadFile(
   file: File,
   onProgress?: (progress: UploadProgress) => void
 ): Promise<void> {
-  const url = new URL(`/api/files/content`);
+  const url = new URL(`/api/files/content`, window.location.origin);
   url.searchParams.set("path", path);
   url.searchParams.set("overwrite", "true");
 
@@ -166,7 +166,7 @@ export async function renameFile(
   from: string,
   to: string
 ): Promise<void> {
-  const url = new URL(`/api/files/rename`);
+  const url = new URL(`/api/files/rename`, window.location.origin);
   url.searchParams.set("from", from);
   url.searchParams.set("to", to);
 
@@ -185,7 +185,7 @@ export async function deleteFile(
   path: string,
   recursive = false
 ): Promise<void> {
-  const url = new URL(`/api/files`);
+  const url = new URL(`/api/files`, window.location.origin);
   url.searchParams.set("path", path);
   if (recursive) {
     url.searchParams.set("recursive", "true");
@@ -205,7 +205,7 @@ export async function downloadFile(
   path: string,
   filename?: string
 ): Promise<void> {
-  const url = new URL(`/api/files/content`);
+  const url = new URL(`/api/files/content`, window.location.origin);
   url.searchParams.set("path", path);
 
   const res = await fetch(url.toString());

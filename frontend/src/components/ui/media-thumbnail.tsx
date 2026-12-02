@@ -10,7 +10,7 @@ interface MediaThumbnailProps {
 }
 
 function getContentUrl(path: string) {
-  const url = new URL(`/api/files/content`);
+  const url = new URL(`/api/files/content`, window.location.origin);
   url.searchParams.set("path", path);
   return url.toString();
 }

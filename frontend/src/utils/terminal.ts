@@ -72,7 +72,7 @@ export async function getServiceLogs(
   name: string,
   lines = ENV.terminalLogLines
 ): Promise<LogLine[]> {
-  const url = new URL(`/api/services/${encodeURIComponent(name)}/logs`);
+  const url = new URL(`/api/services/${encodeURIComponent(name)}/logs`, window.location.origin);
   url.searchParams.set("lines", String(lines));
   const res = await fetch(url.toString());
   if (!res.ok) {
