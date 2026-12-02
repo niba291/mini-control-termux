@@ -9,13 +9,9 @@ use crate::core::error::AppError;
 
 use super::path::{io_error, resolve};
 
-/// Entradas por página cuando el cliente no indica `page_size`.
 pub const DEFAULT_PAGE_SIZE: usize = 200;
-
-/// Tope de entradas por página, para no permitir respuestas gigantes.
 pub const MAX_PAGE_SIZE: usize = 1000;
 
-/// Paginación pedida por el cliente, ya normalizada.
 #[derive(Debug, Clone, Copy)]
 pub struct Pagination {
     pub page: usize,
@@ -23,8 +19,6 @@ pub struct Pagination {
 }
 
 impl Pagination {
-    /// Normaliza `page`/`page_size`. `page` empieza en 1 y `page_size`
-    /// se limita a [`MAX_PAGE_SIZE`].
     pub fn new(page: Option<usize>, page_size: Option<usize>) -> Self {
         Self {
             page: page.unwrap_or(1).max(1),
@@ -53,20 +47,12 @@ pub struct ListOutcome {
     pub page_size: usize,
 }
 
-/// Entrada "barata" recolectada antes de paginar: solo nombre, ruta y si es
-/// directorio. No se pide metadata aquí para no hacer `stat` de miles de
-/// archivos que quizá ni se devuelvan.
 struct PendingEntry {
     name: String,
     path: PathBuf,
     is_dir: bool,
 }
 
-/// Lista `path` bajo `root` (el propio `root` cuando `path` está vacío).
-///
-/// Solo se lee la metadata de las entradas que pertenecen a la página pedida.
-/// Se ordena por directorios primero y luego por nombre (case-insensitive),
-/// de modo que la paginación sea estable entre llamadas.
 pub async fn list(
     root: &Path,
     path: Option<&str>,
@@ -148,8 +134,6 @@ pub async fn list(
 }
 
 async fn describe(entry: PendingEntry) -> Result<DirEntry, AppError> {
-    // `symlink_metadata` igual que `DirEntry::metadata`: no sigue symlinks,
-    // manteniendo el tamaño del enlace y no del destino.
     let metadata = fs::symlink_metadata(&entry.path).await.ok();
 
     let is_dir = metadata
@@ -199,7 +183,6 @@ mod tests {
             std_fs::write(root.join(name), b"x").unwrap();
         }
 
-        // Primera página: solo 2 entradas, pero el total es 6.
         let first = list(&root, None, Pagination::new(Some(1), Some(2)))
             .await
             .unwrap();
@@ -207,15 +190,11 @@ mod tests {
         assert_eq!(first.entries.len(), 2);
         assert_eq!(first.page, 1);
         assert_eq!(first.page_size, 2);
-
-        // Los directorios van primero.
         assert!(first.entries[0].is_dir);
         assert_eq!(first.entries[0].name, "zdir");
         assert!(!first.entries[1].is_dir);
         assert_eq!(first.entries[1].name, "a.txt");
 
-        // Recorremos todas las páginas y comprobamos que no hay duplicados
-        // ni entradas perdidas.
         let mut seen = HashSet::new();
         for page in 1..=3 {
             let outcome = list(&root, None, Pagination::new(Some(page), Some(2)))
@@ -228,7 +207,6 @@ mod tests {
         }
         assert_eq!(seen.len(), 6);
 
-        // Una página más allá del final devuelve 0 entradas y el total real.
         let past_end = list(&root, None, Pagination::new(Some(99), Some(2)))
             .await
             .unwrap();
