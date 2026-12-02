@@ -10,6 +10,7 @@ import Button from "@/components/ui/button";
 import Dialog from "@/components/ui/dialog";
 import EmptyState from "@/components/ui/empty-state";
 import ErrorState from "@/components/ui/error-state";
+import FileListSkeleton from "@/components/ui/file-list-skeleton";
 import Input from "@/components/ui/input";
 import ListItem from "@/components/ui/list-item";
 import MenuPanel from "@/components/ui/menu-panel";
@@ -167,24 +168,18 @@ export default function FileList({ path, onNavigate, onFileSelect }: FileListPro
   } = useFileActions({ path, reload, onError: setError });
 
   const [newMenuOpen, setNewMenuOpen] = useState(false);
-
   const scrollContainerRef = useRef<HTMLDivElement>(null);
-  const loadMoreRef = useRef<HTMLDivElement>(null);
 
   useInfiniteScroll({
-    rootRef: scrollContainerRef,
-    targetRef: loadMoreRef,
+    containerRef: scrollContainerRef,
     enabled: hasMore && !loading && !loadingMore && !error,
     onLoadMore: loadMore,
+    threshold: 0.5,
+    revision: filteredEntries.length,
   });
 
   const breadcrumbs = useMemo(() => buildBreadcrumbs(path), [path]);
-
-  const countLabel =
-    entries.length === total && filteredEntries.length === entries.length
-      ? TEXT.files.itemCount(total)
-      : TEXT.files.filteredCount(filteredEntries.length, total);
-
+  const countLabel = TEXT.files.itemCount(total);
   const uploadTotalBytes = uploadJobs.reduce((total, job) => total + job.size, 0);
   const uploadLoadedBytes = uploadJobs.reduce(
     (total, job) => total + job.loaded,
@@ -396,7 +391,14 @@ export default function FileList({ path, onNavigate, onFileSelect }: FileListPro
         />
         <div className="flex items-center gap-2 shrink-0">
           <span className="text-[11px] text-muted whitespace-nowrap">
-            {countLabel}
+            {loading && total === 0 ? (
+              <span
+                className="inline-block h-3 w-16 animate-pulse rounded bg-surface-active align-middle"
+                aria-hidden="true"
+              />
+            ) : (
+              countLabel
+            )}
           </span>
           {loading && (
             <span className="text-[10px] text-muted animate-pulse">
@@ -466,6 +468,13 @@ export default function FileList({ path, onNavigate, onFileSelect }: FileListPro
               </div>
             )}
 
+            {loading && entries.length === 0 && (
+              <FileListSkeleton
+                viewMode={viewMode}
+                rows={viewMode === "grid" ? 8 : 10}
+              />
+            )}
+
             {filteredEntries.length === 0 &&
               !loading &&
               !loadingMore &&
@@ -502,21 +511,14 @@ export default function FileList({ path, onNavigate, onFileSelect }: FileListPro
               ))}
             </div>
 
-            {hasMore && (
-              <div
-                ref={loadMoreRef}
-                className="h-px w-full"
-                aria-hidden="true"
-              />
-            )}
-
             {loadingMore && (
-              <div
-                className="flex items-center justify-center py-4 text-xs text-muted"
-                role="status"
-                aria-live="polite"
-              >
-                <span className="animate-pulse">{TEXT.files.loadingMore}</span>
+              <div role="status" aria-live="polite">
+                <span className="sr-only">{TEXT.files.loadingMore}</span>
+                <FileListSkeleton
+                  viewMode={viewMode}
+                  rows={viewMode === "grid" ? 3 : 4}
+                  className={viewMode === "grid" ? "pt-3" : "pt-1"}
+                />
               </div>
             )}
           </div>

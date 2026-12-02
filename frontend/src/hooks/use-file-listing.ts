@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { FileEntry, ListResponse, listFiles } from "@/utils/api";
 import { TEXT } from "@/config/texts";
 
-export const FILE_PAGE_SIZE = 300;
+export const FILE_PAGE_SIZE = 400;
 
 function uniqueEntries(entries: FileEntry[]) {
   const seen = new Set<string>();

@@ -3,19 +3,19 @@
 import { RefObject, useEffect, useRef } from "react";
 
 interface UseInfiniteScrollOptions {
-  rootRef: RefObject<HTMLElement | null>;
-  targetRef: RefObject<HTMLElement | null>;
+  containerRef: RefObject<HTMLElement | null>;
   enabled: boolean;
   onLoadMore: () => void;
-  rootMargin?: string;
+  threshold?: number;
+  revision?: number | string;
 }
 
 export function useInfiniteScroll({
-  rootRef,
-  targetRef,
+  containerRef,
   enabled,
   onLoadMore,
-  rootMargin = "240px 0px",
+  threshold = 0.5,
+  revision,
 }: UseInfiniteScrollOptions) {
   const onLoadMoreRef = useRef(onLoadMore);
 
@@ -26,20 +26,31 @@ export function useInfiniteScroll({
   useEffect(() => {
     if (!enabled) return;
 
-    const root = rootRef.current;
-    const target = targetRef.current;
-    if (!root || !target) return;
+    const container = containerRef.current;
+    if (!container) return;
 
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) {
+    let frame = 0;
+
+    const check = () => {
+      if (frame) return;
+      frame = window.requestAnimationFrame(() => {
+        frame = 0;
+        const scrollable = container.scrollHeight - container.clientHeight;
+        const progress = scrollable > 0 ? container.scrollTop / scrollable : 1;
+        if (progress >= threshold) {
           onLoadMoreRef.current();
         }
-      },
-      { root, rootMargin }
-    );
+      });
+    };
 
-    observer.observe(target);
-    return () => observer.disconnect();
-  }, [rootRef, targetRef, enabled, rootMargin]);
+    container.addEventListener("scroll", check, { passive: true });
+    window.addEventListener("resize", check);
+    check();
+
+    return () => {
+      container.removeEventListener("scroll", check);
+      window.removeEventListener("resize", check);
+      if (frame) window.cancelAnimationFrame(frame);
+    };
+  }, [containerRef, enabled, threshold, revision]);
 }
