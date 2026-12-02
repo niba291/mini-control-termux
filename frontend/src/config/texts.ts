@@ -167,6 +167,9 @@ export const TEXT = {
     pdfOf: "de",
     pdfPreviousPage: "Página anterior",
     pdfNextPage: "Página siguiente",
+    pdfFitScreen: "Ajustar a pantalla",
+    pdfFullscreen: "Pantalla completa",
+    pdfExitFullscreen: "Salir de pantalla completa",
   },
   terminal: {
     prompt: `${ENV.terminalPrompt} `,

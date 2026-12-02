@@ -19,6 +19,9 @@ interface PdfState {
   error: boolean;
 }
 
+const MIN_ZOOM = 0.1;
+const MAX_ZOOM = 2.5;
+
 export default function PdfViewer({ fileUrl, fileName }: PdfViewerProps) {
   const [pdfState, setPdfState] = useState<PdfState>({
     fileUrl,
@@ -27,7 +30,10 @@ export default function PdfViewer({ fileUrl, fileName }: PdfViewerProps) {
     zoom: 1,
     error: false,
   });
-  const [containerWidth, setContainerWidth] = useState(0);
+  const [containerSize, setContainerSize] = useState({ width: 0, height: 0 });
+  const [pageRatio, setPageRatio] = useState(0);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const state = pdfState.fileUrl === fileUrl
     ? pdfState
@@ -38,10 +44,23 @@ export default function PdfViewer({ fileUrl, fileName }: PdfViewerProps) {
     if (!container) return;
 
     const observer = new ResizeObserver(([entry]) => {
-      setContainerWidth(entry.contentRect.width);
+      setContainerSize({
+        width: entry.contentRect.width,
+        height: entry.contentRect.height,
+      });
     });
     observer.observe(container);
     return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    const handleFullscreenChange = () => {
+      setIsFullscreen(document.fullscreenElement === rootRef.current);
+    };
+
+    document.addEventListener("fullscreenchange", handleFullscreenChange);
+    return () =>
+      document.removeEventListener("fullscreenchange", handleFullscreenChange);
   }, []);
 
   const updateState = useCallback(
@@ -79,14 +98,52 @@ export default function PdfViewer({ fileUrl, fileName }: PdfViewerProps) {
   };
 
   const changeZoom = (zoom: number) => {
-    updateState({ zoom: Math.min(2.5, Math.max(0.5, zoom)) });
+    updateState({ zoom: Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom)) });
   };
 
-  const pageWidth = Math.max(240, Math.min(containerWidth - 32, 1100));
+  const handlePageLoad = useCallback(
+    (page: { originalWidth: number; originalHeight: number }) => {
+      if (!page.originalWidth || !page.originalHeight) return;
+      setPageRatio(page.originalHeight / page.originalWidth);
+    },
+    []
+  );
+
+  const fitToScreen = () => {
+    const container = containerRef.current;
+    if (!container || !pageRatio) return;
+
+    const availableWidth = Math.max(1, container.clientWidth - 32);
+    const availableHeight = Math.max(1, container.clientHeight - 32);
+    const width = Math.max(240, Math.min(availableWidth, 1100));
+    const height = width * pageRatio;
+    const zoom = Math.min(
+      availableWidth / width,
+      availableHeight / height
+    );
+
+    changeZoom(zoom);
+  };
+
+  const toggleFullscreen = useCallback(() => {
+    const root = rootRef.current;
+    if (!root) return;
+
+    const action = document.fullscreenElement
+      ? document.exitFullscreen()
+      : root.requestFullscreen();
+
+    void action.catch(() => {});
+  }, []);
+
+  const pageWidth = Math.max(240, Math.min(containerSize.width - 32, 1100));
 
   return (
-    <div className="flex h-full w-full min-h-0 flex-col bg-black">
-      <div className="flex shrink-0 items-center justify-center gap-2 border-b border-white/10 px-3 py-2 text-white">
+    <div
+      ref={rootRef}
+      className="flex h-full w-full min-h-0 flex-col bg-black"
+    >
+      <div className="flex shrink-0 flex-wrap items-center justify-center gap-2 border-b border-white/10 px-3 py-2 text-white">
         <Button
           variant="ghost"
           size="icon-sm"
@@ -118,7 +175,7 @@ export default function PdfViewer({ fileUrl, fileName }: PdfViewerProps) {
           size="icon-sm"
           className="text-white hover:bg-white/10 hover:text-white"
           onClick={() => changeZoom(state.zoom - 0.25)}
-          disabled={state.zoom <= 0.5}
+          disabled={state.zoom <= MIN_ZOOM}
           aria-label={TEXT.media.zoomOut}
           title={TEXT.media.zoomOut}
         >
@@ -132,7 +189,7 @@ export default function PdfViewer({ fileUrl, fileName }: PdfViewerProps) {
           size="icon-sm"
           className="text-white hover:bg-white/10 hover:text-white"
           onClick={() => changeZoom(state.zoom + 0.25)}
-          disabled={state.zoom >= 2.5}
+          disabled={state.zoom >= MAX_ZOOM}
           aria-label={TEXT.media.zoomIn}
           title={TEXT.media.zoomIn}
         >
@@ -146,6 +203,36 @@ export default function PdfViewer({ fileUrl, fileName }: PdfViewerProps) {
           disabled={state.zoom === 1}
         >
           {TEXT.media.resetZoom}
+        </Button>
+        <span className="mx-1 h-5 border-l border-white/20" />
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          className="text-white hover:bg-white/10 hover:text-white"
+          onClick={fitToScreen}
+          disabled={!pageRatio}
+          aria-label={TEXT.media.pdfFitScreen}
+          title={TEXT.media.pdfFitScreen}
+        >
+          ⤢
+        </Button>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          className="text-white hover:bg-white/10 hover:text-white"
+          onClick={toggleFullscreen}
+          aria-label={
+            isFullscreen
+              ? TEXT.media.pdfExitFullscreen
+              : TEXT.media.pdfFullscreen
+          }
+          title={
+            isFullscreen
+              ? TEXT.media.pdfExitFullscreen
+              : TEXT.media.pdfFullscreen
+          }
+        >
+          {isFullscreen ? "⤡" : "⛶"}
         </Button>
       </div>
 
@@ -180,6 +267,7 @@ export default function PdfViewer({ fileUrl, fileName }: PdfViewerProps) {
               scale={state.zoom}
               renderTextLayer={false}
               renderAnnotationLayer={false}
+              onLoadSuccess={handlePageLoad}
               loading={
                 <div className="py-10 text-center text-sm text-white/75">
                   {TEXT.media.pdfLoading}
