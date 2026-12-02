@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { downloadFile, FileEntry } from "@/utils/api";
 import FileItem from "@/components/ui/file-item";
 import Breadcrumb from "@/components/ui/breadcrumb";
@@ -75,6 +75,7 @@ function SortHeader({
 }
 
 export default function FileList({ path, onNavigate, onFileSelect }: FileListProps) {
+  const { sort, toggleSort } = useFileSort();
   const {
     entries,
     total,
@@ -85,7 +86,7 @@ export default function FileList({ path, onNavigate, onFileSelect }: FileListPro
     setError,
     reload,
     loadMore,
-  } = useFileListing(path);
+  } = useFileListing(path, sort);
   const {
     showHidden,
     setShowHidden,
@@ -100,8 +101,7 @@ export default function FileList({ path, onNavigate, onFileSelect }: FileListPro
     showHidden,
     typeFilter,
   });
-  const { sortedEntries, sort, toggleSort } = useFileSort(filteredEntries);
-  const navigableMedia = sortedEntries.filter((entry) => {
+  const navigableMedia = filteredEntries.filter((entry) => {
     const type = getMediaType(entry.name);
     return (
       !entry.is_dir &&
@@ -169,6 +169,11 @@ export default function FileList({ path, onNavigate, onFileSelect }: FileListPro
 
   const [newMenuOpen, setNewMenuOpen] = useState(false);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const container = scrollContainerRef.current;
+    if (container) container.scrollTop = 0;
+  }, [path, sort]);
 
   useInfiniteScroll({
     containerRef: scrollContainerRef,
@@ -458,7 +463,7 @@ export default function FileList({ path, onNavigate, onFileSelect }: FileListPro
                   onSort={toggleSort}
                 />
                 <SortHeader
-                  field="modified"
+                  field="date"
                   label={TEXT.label.modified}
                   activeField={sort.field}
                   direction={sort.direction}
@@ -495,7 +500,7 @@ export default function FileList({ path, onNavigate, onFileSelect }: FileListPro
                   : undefined
               }
             >
-              {sortedEntries.map((entry) => (
+              {filteredEntries.map((entry) => (
                 <FileItem
                   key={entry.path}
                   entry={entry}

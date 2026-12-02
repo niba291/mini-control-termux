@@ -6,6 +6,14 @@ export interface FileEntry {
   modified: number | null;
 }
 
+export type FileSortField = "name" | "size" | "date";
+export type SortDirection = "asc" | "desc";
+
+export interface FileSort {
+  field: FileSortField;
+  direction: SortDirection;
+}
+
 export interface ListResponse {
   path: string;
   entries: FileEntry[];
@@ -18,6 +26,8 @@ export interface ListResponse {
 export interface ListFilesOptions {
   page?: number;
   pageSize?: number;
+  sort?: FileSortField;
+  order?: SortDirection;
 }
 
 export interface SystemInfo {
@@ -81,6 +91,12 @@ export async function listFiles(
   }
   if (options.pageSize) {
     url.searchParams.set("page_size", String(options.pageSize));
+  }
+  if (options.sort) {
+    url.searchParams.set("sort", options.sort);
+  }
+  if (options.order) {
+    url.searchParams.set("order", options.order);
   }
   return requestJson<ListResponse>(url, { cache: "no-store" });
 }

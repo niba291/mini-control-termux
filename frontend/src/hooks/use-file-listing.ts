@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { FileEntry, ListResponse, listFiles } from "@/utils/api";
+import { FileEntry, FileSort, ListResponse, listFiles } from "@/utils/api";
 import { TEXT } from "@/config/texts";
 
 export const FILE_PAGE_SIZE = 400;
@@ -19,7 +19,7 @@ function loadErrorMessage(error: unknown) {
   return error instanceof Error ? error.message : TEXT.files.errors.load;
 }
 
-export function useFileListing(path: string) {
+export function useFileListing(path: string, sort: FileSort) {
   const [entries, setEntries] = useState<FileEntry[]>([]);
   const [total, setTotal] = useState(0);
   const [hasMore, setHasMore] = useState(false);
@@ -28,6 +28,7 @@ export function useFileListing(path: string) {
   const [error, setError] = useState<string | null>(null);
 
   const activePathRef = useRef(path);
+  const sortRef = useRef(sort);
   const requestIdRef = useRef(0);
   const pageRef = useRef(1);
   const hasMoreRef = useRef(false);
@@ -47,6 +48,7 @@ export function useFileListing(path: string) {
   const loadFirstPage = useCallback(
     async (targetPath: string) => {
       const requestId = ++requestIdRef.current;
+      const { field, direction } = sortRef.current;
       loadingRef.current = true;
       loadingMoreRef.current = false;
       pageRef.current = 1;
@@ -59,6 +61,8 @@ export function useFileListing(path: string) {
         const data = await listFiles(targetPath, {
           page: 1,
           pageSize: FILE_PAGE_SIZE,
+          sort: field,
+          order: direction,
         });
 
         if (
@@ -94,6 +98,7 @@ export function useFileListing(path: string) {
 
   useEffect(() => {
     activePathRef.current = path;
+    sortRef.current = sort;
     requestIdRef.current += 1;
     pageRef.current = 1;
     hasMoreRef.current = false;
@@ -108,7 +113,7 @@ export function useFileListing(path: string) {
     }, 0);
 
     return () => window.clearTimeout(timer);
-  }, [path, loadFirstPage]);
+  }, [path, sort, loadFirstPage]);
 
   const loadMore = useCallback(() => {
     if (loadingRef.current || loadingMoreRef.current || !hasMoreRef.current) {
@@ -117,6 +122,7 @@ export function useFileListing(path: string) {
 
     const targetPath = activePathRef.current;
     const nextPage = pageRef.current + 1;
+    const { field, direction } = sortRef.current;
     const requestId = ++requestIdRef.current;
 
     loadingMoreRef.current = true;
@@ -127,6 +133,8 @@ export function useFileListing(path: string) {
         const data = await listFiles(targetPath, {
           page: nextPage,
           pageSize: FILE_PAGE_SIZE,
+          sort: field,
+          order: direction,
         });
 
         if (
@@ -157,6 +165,7 @@ export function useFileListing(path: string) {
 
   const reload = useCallback(async () => {
     const targetPath = activePathRef.current;
+    const { field, direction } = sortRef.current;
     const pagesToLoad = Math.max(1, pageRef.current);
     const requestId = ++requestIdRef.current;
 
@@ -175,6 +184,8 @@ export function useFileListing(path: string) {
         const data = await listFiles(targetPath, {
           page,
           pageSize: FILE_PAGE_SIZE,
+          sort: field,
+          order: direction,
         });
 
         if (
