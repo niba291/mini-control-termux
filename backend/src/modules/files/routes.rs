@@ -16,10 +16,11 @@ use crate::{core::error::AppError, state::AppState};
 use super::{
     delete, download,
     dto::{
-        DeleteQuery, DeleteResponse, FileEntry, ListResponse, MkdirResponse, PathQuery,
+        DeleteQuery, DeleteResponse, FileEntry, ListQuery, ListResponse, MkdirResponse, PathQuery,
         RenameQuery, RenameResponse, UploadQuery, UploadResponse,
     },
-    list, mkdir,
+    list::{self, Pagination},
+    mkdir,
     range::{self, RangeSelection},
     rename, upload,
 };
@@ -49,13 +50,15 @@ fn visible_path(state: &AppState, path: &str) -> Result<String, AppError> {
 async fn list_dir(
     State(state): State<AppState>,
     Query(query): Query<PathQuery>,
+    Query(list_query): Query<ListQuery>,
 ) -> Result<Json<ListResponse>, AppError> {
     let requested = query
         .path
         .as_deref()
         .map(|path| visible_path(&state, path))
         .transpose()?;
-    let outcome = list::list(state.root(), requested.as_deref()).await?;
+    let pagination = Pagination::new(list_query.page, list_query.page_size);
+    let outcome = list::list(state.root(), requested.as_deref(), pagination).await?;
 
     Ok(Json(ListResponse {
         path: state
@@ -74,6 +77,9 @@ async fn list_dir(
                 entry
             })
             .collect(),
+        total: outcome.total,
+        page: outcome.page,
+        page_size: outcome.page_size,
     }))
 }
 

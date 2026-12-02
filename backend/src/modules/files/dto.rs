@@ -8,6 +8,12 @@ pub(super) struct PathQuery {
 }
 
 #[derive(Deserialize)]
+pub(super) struct ListQuery {
+    pub(super) page: Option<usize>,
+    pub(super) page_size: Option<usize>,
+}
+
+#[derive(Deserialize)]
 pub(super) struct RenameQuery {
     pub(super) from: Option<String>,
     pub(super) to: Option<String>,
@@ -38,6 +44,9 @@ pub(super) struct FileEntry {
 pub(super) struct ListResponse {
     pub(super) path: String,
     pub(super) entries: Vec<FileEntry>,
+    pub(super) total: usize,
+    pub(super) page: usize,
+    pub(super) page_size: usize,
 }
 
 impl From<list::DirEntry> for FileEntry {

@@ -5,7 +5,14 @@ info:
 
 http:
   method: GET
-  url: "{{HOST}}/api/files"
+  url: "{{HOST}}/api/files?page=1&page_size=10"
+  params:
+    - name: page
+      value: "1"
+      type: query
+    - name: page_size
+      value: "10"
+      type: query
   auth: inherit
 
 settings:
