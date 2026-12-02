@@ -430,7 +430,7 @@ export default function FileList({ path, onNavigate, onFileSelect }: FileListPro
         </div>
       )}
 
-      <div ref={scrollContainerRef} className="flex-1 overflow-auto px-6 py-4">
+      <div ref={scrollContainerRef} className={`flex-1 overflow-auto ${viewMode === "grid" ? "px-6" : ""} py-4`}>
         {error ? (
           <ErrorState message={error} onRetry={reload} />
         ) : (
