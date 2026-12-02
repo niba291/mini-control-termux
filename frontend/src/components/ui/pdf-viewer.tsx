@@ -109,7 +109,7 @@ export default function PdfViewer({ fileUrl, fileName }: PdfViewerProps) {
     []
   );
 
-  const fitToScreen = () => {
+  const fitPage = useCallback(() => {
     const container = containerRef.current;
     if (!container || !pageRatio) return;
 
@@ -122,8 +122,21 @@ export default function PdfViewer({ fileUrl, fileName }: PdfViewerProps) {
       availableHeight / height
     );
 
-    changeZoom(zoom);
-  };
+    updateState({
+      zoom: Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom)),
+    });
+  }, [pageRatio, updateState]);
+
+  useEffect(() => {
+    if (!isFullscreen) return;
+    fitPage();
+  }, [
+    isFullscreen,
+    state.page,
+    containerSize.width,
+    containerSize.height,
+    fitPage,
+  ]);
 
   const toggleFullscreen = useCallback(() => {
     const root = rootRef.current;
@@ -205,17 +218,6 @@ export default function PdfViewer({ fileUrl, fileName }: PdfViewerProps) {
           {TEXT.media.resetZoom}
         </Button>
         <span className="mx-1 h-5 border-l border-white/20" />
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          className="text-white hover:bg-white/10 hover:text-white"
-          onClick={fitToScreen}
-          disabled={!pageRatio}
-          aria-label={TEXT.media.pdfFitScreen}
-          title={TEXT.media.pdfFitScreen}
-        >
-          ⤢
-        </Button>
         <Button
           variant="ghost"
           size="icon-sm"
