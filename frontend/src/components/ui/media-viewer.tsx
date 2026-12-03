@@ -1,12 +1,20 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useEffect, useRef, useState } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type TouchEvent as ReactTouchEvent,
+} from "react";
 import { downloadFile, FileEntry } from "@/utils/api";
 import { getMediaType } from "@/utils/media";
 import { TEXT } from "@/config/texts";
 import Button from "@/components/ui/button";
 import ViewerPanel from "@/components/ui/viewer-panel";
+
+const SWIPE_DISTANCE = 48;
+const VIDEO_CONTROLS_HEIGHT = 56;
 
 const PdfViewer = dynamic(() => import("@/components/ui/pdf-viewer"), {
   ssr: false,
@@ -36,6 +44,15 @@ export default function MediaViewer({
   const [viewportSize, setViewportSize] = useState({ width: 0, height: 0 });
   const imageRef = useRef<HTMLImageElement>(null);
   const imageViewportRef = useRef<HTMLDivElement>(null);
+  const mediaRootRef = useRef<HTMLDivElement>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const audioRef = useRef<HTMLAudioElement>(null);
+  const touchStartRef = useRef<{
+    x: number;
+    y: number;
+    time: number;
+    blocked: boolean;
+  } | null>(null);
   const zoom = zoomState.path === entry.path ? zoomState.value : 1;
   const mediaIndex = entries.findIndex((media) => media.path === entry.path);
   const previousEntry = mediaIndex > 0 ? entries[mediaIndex - 1] : null;
@@ -76,6 +93,107 @@ export default function MediaViewer({
   const changeZoom = (value: number) => {
     setZoomState({ path: entry.path, value: Math.min(4, Math.max(1, value)) });
   };
+
+  const isInControlsArea = (touch: { clientX: number; clientY: number }) => {
+    if (type === "video") {
+      const video = videoRef.current;
+      if (!video) return false;
+
+      const rect = video.getBoundingClientRect();
+      return (
+        touch.clientX >= rect.left &&
+        touch.clientX <= rect.right &&
+        touch.clientY >= rect.bottom - VIDEO_CONTROLS_HEIGHT &&
+        touch.clientY <= rect.bottom
+      );
+    }
+
+    if (type === "audio") {
+      const audio = audioRef.current;
+      if (!audio) return false;
+
+      const rect = audio.getBoundingClientRect();
+      return (
+        touch.clientX >= rect.left &&
+        touch.clientX <= rect.right &&
+        touch.clientY >= rect.top &&
+        touch.clientY <= rect.bottom
+      );
+    }
+
+    return false;
+  };
+
+  const handleTouchStart = (event: ReactTouchEvent<HTMLDivElement>) => {
+    if (event.touches.length !== 1) {
+      touchStartRef.current = null;
+      return;
+    }
+
+    const touch = event.touches[0];
+    touchStartRef.current = {
+      x: touch.clientX,
+      y: touch.clientY,
+      time: Date.now(),
+      blocked: isInControlsArea(touch),
+    };
+  };
+
+  const handleTouchEnd = (event: ReactTouchEvent<HTMLDivElement>) => {
+    const start = touchStartRef.current;
+    touchStartRef.current = null;
+    const touch = event.changedTouches[0];
+    if (!start || !touch || start.blocked) return;
+
+    const deltaX = touch.clientX - start.x;
+    const deltaY = touch.clientY - start.y;
+
+    if (Date.now() - start.time > 700) return;
+    if (Math.abs(deltaX) < SWIPE_DISTANCE) return;
+    if (Math.abs(deltaX) < Math.abs(deltaY) * 1.4) return;
+
+    if (type === "image") {
+      const viewport = imageViewportRef.current;
+      if (viewport && viewport.scrollWidth > viewport.clientWidth + 1) {
+        return;
+      }
+    }
+
+    const target = deltaX < 0 ? nextEntry : previousEntry;
+    if (target) onNavigate(target);
+  };
+
+  useEffect(() => {
+    const root = mediaRootRef.current;
+    if (!root) return;
+
+    const handleTouchMove = (event: TouchEvent) => {
+      const start = touchStartRef.current;
+      if (!start || start.blocked || event.touches.length !== 1) return;
+
+      const touch = event.touches[0];
+      const deltaX = touch.clientX - start.x;
+      const deltaY = touch.clientY - start.y;
+
+      if (Math.abs(deltaX) < 12) return;
+      if (Math.abs(deltaX) < Math.abs(deltaY)) return;
+
+      if (type === "image") {
+        const viewport = imageViewportRef.current;
+        if (viewport && viewport.scrollWidth > viewport.clientWidth + 1) {
+          return;
+        }
+      }
+
+      if (event.cancelable) event.preventDefault();
+    };
+
+    root.addEventListener("touchmove", handleTouchMove, {
+      passive: false,
+    });
+
+    return () => root.removeEventListener("touchmove", handleTouchMove);
+  }, [type, entry.path]);
 
   return (
     <ViewerPanel
@@ -158,7 +276,12 @@ export default function MediaViewer({
         </>
       }
     >
-      <div className="relative flex h-full w-full items-center justify-center">
+      <div
+        ref={mediaRootRef}
+        className="relative flex h-full w-full items-center justify-center"
+        onTouchStart={handleTouchStart}
+        onTouchEnd={handleTouchEnd}
+      >
         {type === "image" ? (
           <div
             ref={imageViewportRef}
@@ -191,6 +314,7 @@ export default function MediaViewer({
           </div>
         ) : type === "audio" ? (
           <audio
+            ref={audioRef}
             controls
             preload="metadata"
             src={contentUrl}
@@ -200,6 +324,7 @@ export default function MediaViewer({
           <PdfViewer fileUrl={contentUrl} fileName={entry.name} />
         ) : (
           <video
+            ref={videoRef}
             key={entry.path}
             controls
             preload="metadata"
@@ -209,7 +334,7 @@ export default function MediaViewer({
         )}
 
         {canNavigate && entries.length > 1 && (
-          <>
+          <div className="hidden md:block">
             <Button
               variant="ghost"
               size="icon"
@@ -232,7 +357,7 @@ export default function MediaViewer({
             >
               ›
             </Button>
-          </>
+          </div>
         )}
       </div>
     </ViewerPanel>
