@@ -165,6 +165,7 @@ export const TEXT = {
     pdfLoadError: "No se pudo abrir este PDF",
     pdfPage: "Página",
     pdfOf: "de",
+    pdfThumbnails: "Miniaturas de páginas",
     pdfPreviousPage: "Página anterior",
     pdfNextPage: "Página siguiente",
     pdfFullscreen: "Pantalla completa",

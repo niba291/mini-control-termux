@@ -23,7 +23,6 @@ interface PdfState {
   page: number;
   pageCount: number;
   zoom: number;
-  error: boolean;
 }
 
 const MIN_ZOOM = 0.1;
@@ -32,6 +31,87 @@ const MAX_PAGE_WIDTH = 1100;
 const VIEWER_PADDING = 32;
 const EXPANDED_PADDING = 16;
 const SWIPE_DISTANCE = 48;
+const THUMBNAIL_WIDTH = 64;
+
+function resolvePage(
+  current: PdfState,
+  fileUrl: string,
+  resolve: (page: number) => number
+): PdfState {
+  const base =
+    current.fileUrl === fileUrl
+      ? current
+      : { fileUrl, page: 1, pageCount: 0, zoom: 1 };
+
+  if (base.pageCount < 1) return { ...base, fileUrl };
+
+  return {
+    ...base,
+    fileUrl,
+    page: Math.min(base.pageCount, Math.max(1, resolve(base.page))),
+  };
+}
+
+interface PdfThumbnailProps {
+  pageNumber: number;
+  active: boolean;
+  onSelect: (page: number) => void;
+}
+
+function PdfThumbnail({ pageNumber, active, onSelect }: PdfThumbnailProps) {
+  const [visible, setVisible] = useState(false);
+  const ref = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    const node = ref.current;
+    if (!node) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setVisible(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: "160px" }
+    );
+
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
+
+  return (
+    <button
+      ref={ref}
+      type="button"
+      data-page={pageNumber}
+      onClick={() => onSelect(pageNumber)}
+      aria-label={`${TEXT.media.pdfPage} ${pageNumber}`}
+      aria-current={active ? "page" : undefined}
+      className={cn(
+        "flex w-24 shrink-0 flex-col items-center gap-1 rounded border p-1 transition-colors md:w-full",
+        active
+          ? "border-white bg-white/15 text-white"
+          : "border-white/10 text-white/70 hover:border-white/40 hover:bg-white/5"
+      )}
+    >
+      <div className="flex h-24 w-full items-center justify-center overflow-hidden">
+        {visible ? (
+          <Page
+            pageNumber={pageNumber}
+            width={THUMBNAIL_WIDTH}
+            renderTextLayer={false}
+            renderAnnotationLayer={false}
+            loading={null}
+            suspense={false}
+            canvasBackground="#ffffff"
+          />
+        ) : null}
+      </div>
+      <span className="font-mono text-[10px]">{pageNumber}</span>
+    </button>
+  );
+}
 
 export default function PdfViewer({ fileUrl, fileName }: PdfViewerProps) {
   const [pdfState, setPdfState] = useState<PdfState>({
@@ -39,7 +119,6 @@ export default function PdfViewer({ fileUrl, fileName }: PdfViewerProps) {
     page: 1,
     pageCount: 0,
     zoom: 1,
-    error: false,
   });
   const [containerSize, setContainerSize] = useState({ width: 0, height: 0 });
   const [pageRatio, setPageRatio] = useState(0);
@@ -48,6 +127,7 @@ export default function PdfViewer({ fileUrl, fileName }: PdfViewerProps) {
   const [isMaximized, setIsMaximized] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+  const thumbListRef = useRef<HTMLDivElement>(null);
   const expandedRef = useRef(false);
   const autoFitRef = useRef(true);
   const isFullscreenRef = useRef(false);
@@ -57,14 +137,14 @@ export default function PdfViewer({ fileUrl, fileName }: PdfViewerProps) {
   );
   const state = pdfState.fileUrl === fileUrl
     ? pdfState
-    : { fileUrl, page: 1, pageCount: 0, zoom: 1, error: false };
+    : { fileUrl, page: 1, pageCount: 0, zoom: 1 };
 
   const updateState = useCallback(
     (changes: Partial<Omit<PdfState, "fileUrl">>) => {
       setPdfState((current) => {
         const base = current.fileUrl === fileUrl
           ? current
-          : { fileUrl, page: 1, pageCount: 0, zoom: 1, error: false };
+          : { fileUrl, page: 1, pageCount: 0, zoom: 1 };
 
         return { ...base, ...changes, fileUrl };
       });
@@ -76,13 +156,12 @@ export default function PdfViewer({ fileUrl, fileName }: PdfViewerProps) {
     ({ numPages }: { numPages: number }) => {
       setPdfState((current) =>
         current.fileUrl === fileUrl
-          ? { ...current, pageCount: numPages, error: false }
+          ? { ...current, pageCount: numPages }
           : {
               fileUrl,
               page: 1,
               pageCount: numPages,
               zoom: 1,
-              error: false,
             }
       );
     },
@@ -91,20 +170,16 @@ export default function PdfViewer({ fileUrl, fileName }: PdfViewerProps) {
 
   const changePage = useCallback(
     (delta: number) => {
-      setPdfState((current) => {
-        const base =
-          current.fileUrl === fileUrl
-            ? current
-            : { fileUrl, page: 1, pageCount: 0, zoom: 1, error: false };
+      setPdfState((current) =>
+        resolvePage(current, fileUrl, (page) => page + delta)
+      );
+    },
+    [fileUrl]
+  );
 
-        if (base.pageCount < 1) return { ...base, fileUrl };
-
-        return {
-          ...base,
-          fileUrl,
-          page: Math.min(base.pageCount, Math.max(1, base.page + delta)),
-        };
-      });
+  const goToPage = useCallback(
+    (page: number) => {
+      setPdfState((current) => resolvePage(current, fileUrl, () => page));
     },
     [fileUrl]
   );
@@ -149,6 +224,8 @@ export default function PdfViewer({ fileUrl, fileName }: PdfViewerProps) {
   };
 
   useEffect(() => {
+    if (state.pageCount < 1) return;
+
     const container = containerRef.current;
     if (!container) return;
 
@@ -172,7 +249,7 @@ export default function PdfViewer({ fileUrl, fileName }: PdfViewerProps) {
     });
 
     return () => container.removeEventListener("touchmove", handleTouchMove);
-  }, []);
+  }, [state.pageCount]);
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -248,6 +325,8 @@ export default function PdfViewer({ fileUrl, fileName }: PdfViewerProps) {
   );
 
   useEffect(() => {
+    if (state.pageCount < 1) return;
+
     const container = containerRef.current;
     if (!container) return;
 
@@ -263,7 +342,7 @@ export default function PdfViewer({ fileUrl, fileName }: PdfViewerProps) {
 
     observer.observe(container);
     return () => observer.disconnect();
-  }, [applyFit]);
+  }, [applyFit, state.pageCount]);
 
   useEffect(() => {
     const handleFullscreenChange = () => {
@@ -369,6 +448,33 @@ export default function PdfViewer({ fileUrl, fileName }: PdfViewerProps) {
     void request().catch(maximize);
   }, [applyFit, isMaximized, updateState]);
 
+  useEffect(() => {
+    const list = thumbListRef.current;
+    const item = list?.querySelector<HTMLElement>(
+      `[data-page="${state.page}"]`
+    );
+    if (!list || !item) return;
+
+    const listRect = list.getBoundingClientRect();
+    const itemRect = item.getBoundingClientRect();
+
+    if (list.scrollHeight > list.clientHeight + 1) {
+      if (itemRect.top < listRect.top) {
+        list.scrollTop += itemRect.top - listRect.top;
+      } else if (itemRect.bottom > listRect.bottom) {
+        list.scrollTop += itemRect.bottom - listRect.bottom;
+      }
+    }
+
+    if (list.scrollWidth > list.clientWidth + 1) {
+      if (itemRect.left < listRect.left) {
+        list.scrollLeft += itemRect.left - listRect.left;
+      } else if (itemRect.right > listRect.right) {
+        list.scrollLeft += itemRect.right - listRect.right;
+      }
+    }
+  }, [state.page, state.pageCount]);
+
   const expanded = isFullscreen || isMaximized;
   const padding = expanded ? EXPANDED_PADDING : VIEWER_PADDING;
   const measured = containerSize.width > 0 && containerSize.height > 0;
@@ -471,42 +577,41 @@ export default function PdfViewer({ fileUrl, fileName }: PdfViewerProps) {
         </Button>
       </div>
 
-      <div
-        ref={containerRef}
-        className={cn(
-          "flex min-h-0 flex-1 overflow-auto overscroll-x-contain",
-          expanded ? "p-2" : "p-4"
-        )}
-        onTouchStart={handleTouchStart}
-        onTouchEnd={handleTouchEnd}
-      >
-        {state.error ? (
-          <div className="m-auto text-sm text-white/75" role="alert">
-            {TEXT.media.pdfLoadError}
-          </div>
-        ) : !measured ? (
-          <div className="m-auto text-sm text-white/75">
+      <Document
+        key={fileUrl}
+        file={fileUrl}
+        className="flex min-h-0 flex-1 flex-col md:flex-row"
+        loading={
+          <div className="flex flex-1 items-center justify-center text-sm text-white/75">
             {TEXT.media.pdfLoading}
           </div>
-        ) : (
-          <div className="m-auto">
-            <Document
-              key={fileUrl}
-              file={fileUrl}
-              loading={
-                <div className="m-auto text-sm text-white/75">
-                  {TEXT.media.pdfLoading}
-                </div>
-              }
-              error={
-                <div className="m-auto text-sm text-white/75" role="alert">
-                  {TEXT.media.pdfLoadError}
-                </div>
-              }
-              onLoadSuccess={handleDocumentLoad}
-              onLoadError={() => updateState({ error: true })}
-              suspense={false}
-            >
+        }
+        error={
+          <div
+            className="flex flex-1 items-center justify-center text-sm text-white/75"
+            role="alert"
+          >
+            {TEXT.media.pdfLoadError}
+          </div>
+        }
+        onLoadSuccess={handleDocumentLoad}
+        suspense={false}
+      >
+        <div
+          ref={containerRef}
+          className={cn(
+            "order-1 flex min-h-0 flex-1 overflow-auto overscroll-x-contain md:order-2",
+            expanded ? "p-2" : "p-4"
+          )}
+          onTouchStart={handleTouchStart}
+          onTouchEnd={handleTouchEnd}
+        >
+          {!measured ? (
+            <div className="m-auto text-sm text-white/75">
+              {TEXT.media.pdfLoading}
+            </div>
+          ) : (
+            <div className="m-auto">
               <div
                 className="relative m-auto flex items-center justify-center"
                 style={
@@ -537,10 +642,28 @@ export default function PdfViewer({ fileUrl, fileName }: PdfViewerProps) {
                   </div>
                 )}
               </div>
-            </Document>
-          </div>
-        )}
-      </div>
+            </div>
+          )}
+        </div>
+
+        <div
+          ref={thumbListRef}
+          aria-label={TEXT.media.pdfThumbnails}
+          role="group"
+          className="order-2 flex h-28 w-full shrink-0 flex-row gap-2 overflow-auto border-t border-white/10 bg-black/40 p-2 md:order-1 md:h-auto md:w-28 md:flex-col md:border-r md:border-t-0"
+        >
+          {Array.from({ length: state.pageCount }, (_, index) => index + 1).map(
+            (pageNumber) => (
+              <PdfThumbnail
+                key={pageNumber}
+                pageNumber={pageNumber}
+                active={pageNumber === state.page}
+                onSelect={goToPage}
+              />
+            )
+          )}
+        </div>
+      </Document>
     </div>
   );
 }
