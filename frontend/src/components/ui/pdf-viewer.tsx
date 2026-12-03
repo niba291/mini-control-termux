@@ -24,6 +24,7 @@ const MIN_ZOOM = 0.1;
 const MAX_ZOOM = 2.5;
 const MAX_PAGE_WIDTH = 1100;
 const VIEWER_PADDING = 32;
+const EXPANDED_PADDING = 16;
 
 export default function PdfViewer({ fileUrl, fileName }: PdfViewerProps) {
   const [pdfState, setPdfState] = useState<PdfState>({
@@ -89,14 +90,9 @@ export default function PdfViewer({ fileUrl, fileName }: PdfViewerProps) {
     const container = containerRef.current;
     if (!container || ratio <= 0) return null;
 
-    const availableWidth = Math.max(
-      1,
-      container.clientWidth - VIEWER_PADDING
-    );
-    const availableHeight = Math.max(
-      1,
-      container.clientHeight - VIEWER_PADDING
-    );
+    const padding = expandedRef.current ? EXPANDED_PADDING : VIEWER_PADDING;
+    const availableWidth = Math.max(1, container.clientWidth - padding);
+    const availableHeight = Math.max(1, container.clientHeight - padding);
     const width = Math.max(1, Math.min(availableWidth, MAX_PAGE_WIDTH));
     const height = width * ratio;
     const zoom = Math.min(availableWidth / width, availableHeight / height);
@@ -250,14 +246,15 @@ export default function PdfViewer({ fileUrl, fileName }: PdfViewerProps) {
     void request().catch(maximize);
   }, [applyFit, isMaximized, updateState]);
 
+  const expanded = isFullscreen || isMaximized;
+  const padding = expanded ? EXPANDED_PADDING : VIEWER_PADDING;
   const measured = containerSize.width > 0 && containerSize.height > 0;
   const pageWidth = Math.max(
     1,
-    Math.min(containerSize.width - VIEWER_PADDING, MAX_PAGE_WIDTH)
+    Math.min(containerSize.width - padding, MAX_PAGE_WIDTH)
   );
   const pageReady =
     renderedPage.fileUrl === fileUrl && renderedPage.page === state.page;
-  const expanded = isFullscreen || isMaximized;
 
   return (
     <div
@@ -353,7 +350,10 @@ export default function PdfViewer({ fileUrl, fileName }: PdfViewerProps) {
 
       <div
         ref={containerRef}
-        className="flex min-h-0 flex-1 justify-center overflow-auto p-4"
+        className={cn(
+          "flex min-h-0 flex-1 justify-center overflow-auto",
+          expanded ? "p-2" : "p-4"
+        )}
       >
         {state.error ? (
           <div className="m-auto text-sm text-white/75" role="alert">
@@ -364,54 +364,56 @@ export default function PdfViewer({ fileUrl, fileName }: PdfViewerProps) {
             {TEXT.media.pdfLoading}
           </div>
         ) : (
-          <Document
-            key={fileUrl}
-            file={fileUrl}
-            loading={
-              <div className="m-auto text-sm text-white/75">
-                {TEXT.media.pdfLoading}
-              </div>
-            }
-            error={
-              <div className="m-auto text-sm text-white/75" role="alert">
-                {TEXT.media.pdfLoadError}
-              </div>
-            }
-            onLoadSuccess={handleDocumentLoad}
-            onLoadError={() => updateState({ error: true })}
-            suspense={false}
-          >
-            <div
-              className="relative m-auto flex items-center justify-center"
-              style={
-                pageRatio > 0
-                  ? {
-                      width: pageWidth * state.zoom,
-                      height: pageWidth * state.zoom * pageRatio,
-                    }
-                  : undefined
-              }
-            >
-              <Page
-                pageNumber={state.page}
-                width={pageWidth}
-                scale={state.zoom}
-                renderTextLayer={false}
-                renderAnnotationLayer={false}
-                onLoadSuccess={handlePageLoad}
-                onRenderSuccess={handlePageRender}
-                loading={null}
-                suspense={false}
-                canvasBackground="#ffffff"
-                aria-label={`${fileName}, ${TEXT.media.pdfPage} ${state.page}`}
-              />
-              {!pageReady && (
-                <div className="absolute inset-0 flex items-center justify-center text-sm text-white/75">
+          <div className="m-auto">
+            <Document
+              key={fileUrl}
+              file={fileUrl}
+              loading={
+                <div className="m-auto text-sm text-white/75">
                   {TEXT.media.pdfLoading}
                 </div>
-              )}
-            </div>
-          </Document>
+              }
+              error={
+                <div className="m-auto text-sm text-white/75" role="alert">
+                  {TEXT.media.pdfLoadError}
+                </div>
+              }
+              onLoadSuccess={handleDocumentLoad}
+              onLoadError={() => updateState({ error: true })}
+              suspense={false}
+            >
+              <div
+                className="relative m-auto flex items-center justify-center"
+                style={
+                  pageRatio > 0
+                    ? {
+                        width: pageWidth * state.zoom,
+                        height: pageWidth * state.zoom * pageRatio,
+                      }
+                    : undefined
+                }
+              >
+                <Page
+                  pageNumber={state.page}
+                  width={pageWidth}
+                  scale={state.zoom}
+                  renderTextLayer={false}
+                  renderAnnotationLayer={false}
+                  onLoadSuccess={handlePageLoad}
+                  onRenderSuccess={handlePageRender}
+                  loading={null}
+                  suspense={false}
+                  canvasBackground="#ffffff"
+                  aria-label={`${fileName}, ${TEXT.media.pdfPage} ${state.page}`}
+                />
+                {!pageReady && (
+                  <div className="absolute inset-0 flex items-center justify-center text-sm text-white/75">
+                    {TEXT.media.pdfLoading}
+                  </div>
+                )}
+              </div>
+            </Document>
+          </div>
         )}
       </div>
     </div>
