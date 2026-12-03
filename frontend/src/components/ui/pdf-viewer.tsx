@@ -580,15 +580,17 @@ export default function PdfViewer({ fileUrl, fileName }: PdfViewerProps) {
       <Document
         key={fileUrl}
         file={fileUrl}
-        className="flex min-h-0 flex-1 flex-col md:flex-row"
+        className="flex min-h-0 flex-1 flex-col md:flex-row justify-center"
         loading={
-          <div className="flex flex-1 items-center justify-center text-sm text-white/75">
-            {TEXT.media.pdfLoading}
+          <div className="flex h-full text-white">
+            <span className="w-full text-center m-auto">
+              {TEXT.media.pdfLoading}
+            </span>
           </div>
         }
         error={
           <div
-            className="flex flex-1 items-center justify-center text-sm text-white/75"
+            className="flex flex-1 h-full items-center justify-center text-sm text-white/75"
             role="alert"
           >
             {TEXT.media.pdfLoadError}
