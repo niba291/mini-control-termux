@@ -195,6 +195,34 @@ export default function MediaViewer({
     return () => root.removeEventListener("touchmove", handleTouchMove);
   }, [type, entry.path]);
 
+  useEffect(() => {
+    if (!canNavigate) return;
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented) return;
+      if (event.altKey || event.ctrlKey || event.metaKey) return;
+      if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+
+      const target = event.target as HTMLElement | null;
+      if (
+        target?.closest(
+          "input, textarea, select, [contenteditable='true'], video, audio"
+        )
+      ) {
+        return;
+      }
+
+      const next = event.key === "ArrowLeft" ? previousEntry : nextEntry;
+      if (!next) return;
+
+      event.preventDefault();
+      onNavigate(next);
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [canNavigate, nextEntry, previousEntry, onNavigate]);
+
   return (
     <ViewerPanel
       title={entry.name}
