@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Document, Page } from "react-pdf";
 import Button from "@/components/ui/button";
 import { TEXT } from "@/config/texts";
+import { cn } from "@/utils/cn";
 import "@/utils/pdf";
 
 interface PdfViewerProps {
@@ -21,6 +22,8 @@ interface PdfState {
 
 const MIN_ZOOM = 0.1;
 const MAX_ZOOM = 2.5;
+const MAX_PAGE_WIDTH = 1100;
+const VIEWER_PADDING = 32;
 
 export default function PdfViewer({ fileUrl, fileName }: PdfViewerProps) {
   const [pdfState, setPdfState] = useState<PdfState>({
@@ -34,8 +37,10 @@ export default function PdfViewer({ fileUrl, fileName }: PdfViewerProps) {
   const [pageRatio, setPageRatio] = useState(0);
   const [renderedPage, setRenderedPage] = useState({ fileUrl: "", page: 0 });
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [isMaximized, setIsMaximized] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+  const expandedRef = useRef(false);
   const isFullscreenRef = useRef(false);
   const pageRatioRef = useRef(0);
   const state = pdfState.fileUrl === fileUrl
@@ -82,19 +87,33 @@ export default function PdfViewer({ fileUrl, fileName }: PdfViewerProps) {
 
   const fitZoomForRatio = useCallback((ratio: number) => {
     const container = containerRef.current;
-    if (!container || !ratio) return null;
+    if (!container || ratio <= 0) return null;
 
-    const availableWidth = Math.max(1, container.clientWidth - 32);
-    const availableHeight = Math.max(1, container.clientHeight - 32);
-    const width = Math.max(240, Math.min(availableWidth, 1100));
-    const height = width * ratio;
-    const zoom = Math.min(
-      availableWidth / width,
-      availableHeight / height
+    const availableWidth = Math.max(
+      1,
+      container.clientWidth - VIEWER_PADDING
     );
+    const availableHeight = Math.max(
+      1,
+      container.clientHeight - VIEWER_PADDING
+    );
+    const width = Math.max(1, Math.min(availableWidth, MAX_PAGE_WIDTH));
+    const height = width * ratio;
+    const zoom = Math.min(availableWidth / width, availableHeight / height);
 
     return Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom));
   }, []);
+
+  const applyFit = useCallback(() => {
+    const zoom = fitZoomForRatio(pageRatioRef.current);
+    if (zoom === null) return;
+
+    setPdfState((current) =>
+      current.fileUrl === fileUrl && Math.abs(current.zoom - zoom) > 0.001
+        ? { ...current, zoom }
+        : current
+    );
+  }, [fileUrl, fitZoomForRatio]);
 
   const handlePageLoad = useCallback(
     (page: {
@@ -108,12 +127,10 @@ export default function PdfViewer({ fileUrl, fileName }: PdfViewerProps) {
       pageRatioRef.current = ratio;
       setPageRatio(ratio);
 
-      if (!isFullscreenRef.current) return;
-
-      const zoom = fitZoomForRatio(ratio);
-      if (zoom !== null) updateState({ zoom });
+      if (!expandedRef.current) return;
+      applyFit();
     },
-    [fitZoomForRatio, updateState]
+    [applyFit]
   );
 
   const handlePageRender = useCallback(
@@ -127,58 +144,130 @@ export default function PdfViewer({ fileUrl, fileName }: PdfViewerProps) {
     const container = containerRef.current;
     if (!container) return;
 
-    const observer = new ResizeObserver(([entry]) => {
-      setContainerSize({
-        width: entry.contentRect.width,
-        height: entry.contentRect.height,
-      });
+    const observer = new ResizeObserver(() => {
+      const width = container.clientWidth;
+      const height = container.clientHeight;
+      if (width < 1 || height < 1) return;
 
-      if (!isFullscreenRef.current) return;
-
-      const zoom = fitZoomForRatio(pageRatioRef.current);
-      if (zoom !== null) updateState({ zoom });
+      setContainerSize({ width, height });
+      if (!expandedRef.current) return;
+      applyFit();
     });
 
     observer.observe(container);
     return () => observer.disconnect();
-  }, [fitZoomForRatio, updateState]);
+  }, [applyFit]);
 
   useEffect(() => {
     const handleFullscreenChange = () => {
       const fullscreen = document.fullscreenElement === rootRef.current;
+      const wasFullscreen = isFullscreenRef.current;
       isFullscreenRef.current = fullscreen;
+      expandedRef.current = fullscreen;
       setIsFullscreen(fullscreen);
 
-      if (!fullscreen) return;
+      if (!fullscreen) {
+        if (wasFullscreen) updateState({ zoom: 1 });
+        return;
+      }
 
-      const zoom = fitZoomForRatio(pageRatioRef.current);
-      if (zoom !== null) updateState({ zoom });
+      setIsMaximized(false);
+      applyFit();
+      requestAnimationFrame(applyFit);
     };
 
     document.addEventListener("fullscreenchange", handleFullscreenChange);
     return () =>
       document.removeEventListener("fullscreenchange", handleFullscreenChange);
-  }, [fitZoomForRatio, updateState]);
+  }, [applyFit, updateState]);
+
+  useEffect(() => {
+    const handleViewportChange = () => {
+      if (!expandedRef.current) return;
+      applyFit();
+    };
+
+    window.addEventListener("resize", handleViewportChange);
+    window.addEventListener("orientationchange", handleViewportChange);
+    const viewport = window.visualViewport;
+    viewport?.addEventListener("resize", handleViewportChange);
+
+    return () => {
+      window.removeEventListener("resize", handleViewportChange);
+      window.removeEventListener("orientationchange", handleViewportChange);
+      viewport?.removeEventListener("resize", handleViewportChange);
+    };
+  }, [applyFit]);
+
+  useEffect(() => {
+    if (!isMaximized) return;
+
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      event.stopPropagation();
+      expandedRef.current = false;
+      setIsMaximized(false);
+      updateState({ zoom: 1 });
+    };
+
+    window.addEventListener("keydown", handleEscape, true);
+    return () => window.removeEventListener("keydown", handleEscape, true);
+  }, [isMaximized, updateState]);
 
   const toggleFullscreen = useCallback(() => {
     const root = rootRef.current;
     if (!root) return;
 
-    const action = document.fullscreenElement
-      ? document.exitFullscreen()
-      : root.requestFullscreen();
+    const restore = () => {
+      expandedRef.current = false;
+      setIsMaximized(false);
+      updateState({ zoom: 1 });
+    };
 
-    void action.catch(() => {});
-  }, []);
+    if (document.fullscreenElement === root) {
+      void document.exitFullscreen().catch(() => {});
+      return;
+    }
 
-  const pageWidth = Math.max(240, Math.min(containerSize.width - 32, 1100));
+    if (isMaximized) {
+      restore();
+      return;
+    }
+
+    const maximize = () => {
+      expandedRef.current = true;
+      setIsMaximized(true);
+      applyFit();
+    };
+
+    const request = root.requestFullscreen?.bind(root);
+    if (!request) {
+      maximize();
+      return;
+    }
+
+    void request().catch(maximize);
+  }, [applyFit, isMaximized, updateState]);
+
+  const measured = containerSize.width > 0 && containerSize.height > 0;
+  const pageWidth = Math.max(
+    1,
+    Math.min(containerSize.width - VIEWER_PADDING, MAX_PAGE_WIDTH)
+  );
   const pageReady =
     renderedPage.fileUrl === fileUrl && renderedPage.page === state.page;
+  const expanded = isFullscreen || isMaximized;
 
   return (
     <div
       ref={rootRef}
-      className="flex h-full w-full min-h-0 flex-col bg-black"
+      className={cn(
+        "flex min-h-0 flex-col bg-black",
+        isMaximized
+          ? "fixed inset-x-0 top-0 z-50 h-dvh w-full"
+          : "h-full w-full"
+      )}
     >
       <div className="flex shrink-0 flex-wrap items-center justify-center gap-2 border-b border-white/10 px-3 py-2 text-white">
         <Button
@@ -236,8 +325,8 @@ export default function PdfViewer({ fileUrl, fileName }: PdfViewerProps) {
           variant="link"
           size="xs"
           className="text-white hover:text-white/80"
-          onClick={() => changeZoom(1)}
-          disabled={state.zoom === 1}
+          onClick={() => (expanded ? applyFit() : changeZoom(1))}
+          disabled={!expanded && state.zoom === 1}
         >
           {TEXT.media.resetZoom}
         </Button>
@@ -248,17 +337,17 @@ export default function PdfViewer({ fileUrl, fileName }: PdfViewerProps) {
           className="text-white hover:bg-white/10 hover:text-white"
           onClick={toggleFullscreen}
           aria-label={
-            isFullscreen
+            expanded
               ? TEXT.media.pdfExitFullscreen
               : TEXT.media.pdfFullscreen
           }
           title={
-            isFullscreen
+            expanded
               ? TEXT.media.pdfExitFullscreen
               : TEXT.media.pdfFullscreen
           }
         >
-          {isFullscreen ? "⤡" : "⛶"}
+          {expanded ? "⤡" : "⛶"}
         </Button>
       </div>
 
@@ -269,6 +358,10 @@ export default function PdfViewer({ fileUrl, fileName }: PdfViewerProps) {
         {state.error ? (
           <div className="m-auto text-sm text-white/75" role="alert">
             {TEXT.media.pdfLoadError}
+          </div>
+        ) : !measured ? (
+          <div className="m-auto text-sm text-white/75">
+            {TEXT.media.pdfLoading}
           </div>
         ) : (
           <Document
@@ -286,9 +379,10 @@ export default function PdfViewer({ fileUrl, fileName }: PdfViewerProps) {
             }
             onLoadSuccess={handleDocumentLoad}
             onLoadError={() => updateState({ error: true })}
+            suspense={false}
           >
             <div
-              className="relative flex items-center justify-center"
+              className="relative m-auto flex items-center justify-center"
               style={
                 pageRatio > 0
                   ? {
@@ -307,6 +401,7 @@ export default function PdfViewer({ fileUrl, fileName }: PdfViewerProps) {
                 onLoadSuccess={handlePageLoad}
                 onRenderSuccess={handlePageRender}
                 loading={null}
+                suspense={false}
                 canvasBackground="#ffffff"
                 aria-label={`${fileName}, ${TEXT.media.pdfPage} ${state.page}`}
               />
