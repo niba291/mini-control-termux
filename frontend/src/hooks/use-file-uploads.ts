@@ -5,6 +5,14 @@ import { createDirectory, listFiles, uploadFile } from "@/utils/api";
 import { TEXT } from "@/config/texts";
 import { joinPath } from "@/utils/paths";
 
+function isExternalFileDrag(dataTransfer: DataTransfer) {
+  const types = Array.from(dataTransfer.types);
+  return (
+    types.includes("Files") &&
+    !types.includes("application/x-file-entry")
+  );
+}
+
 interface UploadJob {
   id: string;
   name: string;
@@ -48,6 +56,23 @@ export function useFileUploads(
   useEffect(() => {
     if (folderPickerOpen) folderInputRef.current?.click();
   }, [folderPickerOpen]);
+
+  useEffect(() => {
+    const resetDrag = () => setDragOverFiles(false);
+    const handleDragLeave = (event: DragEvent) => {
+      if (event.relatedTarget === null) setDragOverFiles(false);
+    };
+
+    window.addEventListener("dragend", resetDrag, true);
+    window.addEventListener("drop", resetDrag, true);
+    document.addEventListener("dragleave", handleDragLeave);
+
+    return () => {
+      window.removeEventListener("dragend", resetDrag, true);
+      window.removeEventListener("drop", resetDrag, true);
+      document.removeEventListener("dragleave", handleDragLeave);
+    };
+  }, []);
 
   const uploadFilesInBackground = async (files: UploadFile[]) => {
     if (files.length === 0) return;
@@ -192,17 +217,20 @@ export function useFileUploads(
   };
 
   const handleFileDragEnter = (event: React.DragEvent) => {
-    if (!Array.from(event.dataTransfer.types).includes("Files")) return;
+    if (!isExternalFileDrag(event.dataTransfer)) return;
     event.preventDefault();
     setDragOverFiles(true);
   };
 
   const handleFileDragLeave = (event: React.DragEvent) => {
-    if (event.currentTarget === event.target) setDragOverFiles(false);
+    const next = event.relatedTarget as Node | null;
+    if (!next || !event.currentTarget.contains(next)) {
+      setDragOverFiles(false);
+    }
   };
 
   const handleFileDragOver = (event: React.DragEvent) => {
-    if (!Array.from(event.dataTransfer.types).includes("Files")) return;
+    if (!isExternalFileDrag(event.dataTransfer)) return;
     event.preventDefault();
     event.dataTransfer.dropEffect = "copy";
   };
@@ -210,6 +238,7 @@ export function useFileUploads(
   const handleFileDrop = (event: React.DragEvent) => {
     event.preventDefault();
     setDragOverFiles(false);
+    if (!isExternalFileDrag(event.dataTransfer)) return;
     const items = Array.from(event.dataTransfer.items);
     const entries = items
       .map((item) => {

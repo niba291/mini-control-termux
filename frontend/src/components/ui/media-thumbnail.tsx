@@ -145,6 +145,7 @@ export default function MediaThumbnail({
         <img
           src={contentUrl}
           alt=""
+          draggable={false}
           loading="lazy"
           className="h-full w-full object-cover"
           onError={() => setImageFailed(true)}
@@ -154,6 +155,7 @@ export default function MediaThumbnail({
         <img
           src={videoThumbnail}
           alt=""
+          draggable={false}
           className="h-full w-full object-cover"
         />
       ) : showPdf ? (
@@ -161,6 +163,7 @@ export default function MediaThumbnail({
         <img
           src={pdfThumbnail}
           alt=""
+          draggable={false}
           className="h-full w-full object-cover object-top"
         />
       ) : (
