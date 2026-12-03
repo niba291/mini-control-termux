@@ -89,9 +89,25 @@ export default function PdfViewer({ fileUrl, fileName }: PdfViewerProps) {
     [fileUrl]
   );
 
-  const changePage = (page: number) => {
-    updateState({ page: Math.min(state.pageCount, Math.max(1, page)) });
-  };
+  const changePage = useCallback(
+    (delta: number) => {
+      setPdfState((current) => {
+        const base =
+          current.fileUrl === fileUrl
+            ? current
+            : { fileUrl, page: 1, pageCount: 0, zoom: 1, error: false };
+
+        if (base.pageCount < 1) return { ...base, fileUrl };
+
+        return {
+          ...base,
+          fileUrl,
+          page: Math.min(base.pageCount, Math.max(1, base.page + delta)),
+        };
+      });
+    },
+    [fileUrl]
+  );
 
   const changeZoom = (zoom: number) => {
     autoFitRef.current = false;
@@ -129,7 +145,7 @@ export default function PdfViewer({ fileUrl, fileName }: PdfViewerProps) {
     const container = containerRef.current;
     if (container && container.scrollWidth > container.clientWidth + 1) return;
 
-    changePage(deltaX < 0 ? state.page + 1 : state.page - 1);
+    changePage(deltaX < 0 ? 1 : -1);
   };
 
   useEffect(() => {
@@ -157,6 +173,27 @@ export default function PdfViewer({ fileUrl, fileName }: PdfViewerProps) {
 
     return () => container.removeEventListener("touchmove", handleTouchMove);
   }, []);
+
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented) return;
+      if (event.altKey || event.ctrlKey || event.metaKey) return;
+      if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+
+      const target = event.target as HTMLElement | null;
+      if (
+        target?.closest("input, textarea, select, [contenteditable='true']")
+      ) {
+        return;
+      }
+
+      event.preventDefault();
+      changePage(event.key === "ArrowLeft" ? -1 : 1);
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [changePage]);
 
   const fitZoomForRatio = useCallback((ratio: number) => {
     const container = containerRef.current;
@@ -357,7 +394,7 @@ export default function PdfViewer({ fileUrl, fileName }: PdfViewerProps) {
           variant="ghost"
           size="icon-sm"
           className="text-white hover:bg-white/10 hover:text-white"
-          onClick={() => changePage(state.page - 1)}
+          onClick={() => changePage(-1)}
           disabled={state.page <= 1 || state.pageCount === 0}
           aria-label={TEXT.media.pdfPreviousPage}
           title={TEXT.media.pdfPreviousPage}
@@ -371,7 +408,7 @@ export default function PdfViewer({ fileUrl, fileName }: PdfViewerProps) {
           variant="ghost"
           size="icon-sm"
           className="text-white hover:bg-white/10 hover:text-white"
-          onClick={() => changePage(state.page + 1)}
+          onClick={() => changePage(1)}
           disabled={state.pageCount === 0 || state.page >= state.pageCount}
           aria-label={TEXT.media.pdfNextPage}
           title={TEXT.media.pdfNextPage}
