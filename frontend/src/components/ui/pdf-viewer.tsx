@@ -42,6 +42,7 @@ export default function PdfViewer({ fileUrl, fileName }: PdfViewerProps) {
   const rootRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const expandedRef = useRef(false);
+  const autoFitRef = useRef(true);
   const isFullscreenRef = useRef(false);
   const pageRatioRef = useRef(0);
   const state = pdfState.fileUrl === fileUrl
@@ -83,6 +84,7 @@ export default function PdfViewer({ fileUrl, fileName }: PdfViewerProps) {
   };
 
   const changeZoom = (zoom: number) => {
+    autoFitRef.current = false;
     updateState({ zoom: Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom)) });
   };
 
@@ -101,6 +103,8 @@ export default function PdfViewer({ fileUrl, fileName }: PdfViewerProps) {
   }, []);
 
   const applyFit = useCallback(() => {
+    if (!autoFitRef.current) return;
+
     const zoom = fitZoomForRatio(pageRatioRef.current);
     if (zoom === null) return;
 
@@ -168,6 +172,7 @@ export default function PdfViewer({ fileUrl, fileName }: PdfViewerProps) {
       }
 
       setIsMaximized(false);
+      autoFitRef.current = true;
       applyFit();
       requestAnimationFrame(applyFit);
     };
@@ -211,6 +216,16 @@ export default function PdfViewer({ fileUrl, fileName }: PdfViewerProps) {
     return () => window.removeEventListener("keydown", handleEscape, true);
   }, [isMaximized, updateState]);
 
+  const resetZoom = () => {
+    if (expanded) {
+      autoFitRef.current = true;
+      applyFit();
+      return;
+    }
+
+    changeZoom(1);
+  };
+
   const toggleFullscreen = useCallback(() => {
     const root = rootRef.current;
     if (!root) return;
@@ -233,6 +248,7 @@ export default function PdfViewer({ fileUrl, fileName }: PdfViewerProps) {
 
     const maximize = () => {
       expandedRef.current = true;
+      autoFitRef.current = true;
       setIsMaximized(true);
       applyFit();
     };
@@ -322,7 +338,7 @@ export default function PdfViewer({ fileUrl, fileName }: PdfViewerProps) {
           variant="link"
           size="xs"
           className="text-white hover:text-white/80"
-          onClick={() => (expanded ? applyFit() : changeZoom(1))}
+          onClick={resetZoom}
           disabled={!expanded && state.zoom === 1}
         >
           {TEXT.media.resetZoom}
@@ -351,7 +367,7 @@ export default function PdfViewer({ fileUrl, fileName }: PdfViewerProps) {
       <div
         ref={containerRef}
         className={cn(
-          "flex min-h-0 flex-1 justify-center overflow-auto",
+          "flex min-h-0 flex-1 overflow-auto",
           expanded ? "p-2" : "p-4"
         )}
       >
