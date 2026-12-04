@@ -58,7 +58,7 @@ export default function Dialog({
           {title}
         </h2>
         {isTerminal && onClose && (
-          <Button variant="terminalGhost" size="xs" onClick={onClose}>
+          <Button theme="terminal" variant="ghost" size="xs" onClick={onClose}>
             {TEXT.terminal.close}
           </Button>
         )}

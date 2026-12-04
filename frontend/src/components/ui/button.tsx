@@ -6,61 +6,72 @@ import { cn } from "@/utils/cn";
 export type ButtonVariant =
   | "primary"
   | "secondary"
-  | "secondaryActive"
   | "ghost"
-  | "subtle"
   | "danger"
   | "dangerGhost"
   | "link"
-  | "primaryLink"
-  | "terminalGhost"
-  | "terminalAccent"
-  | "terminalPrimary"
-  | "terminalDanger"
-  | "terminalSecondary"
-  | "terminalRaised";
+  | "primaryLink";
 
-export type ButtonSize = "none" | "xs" | "xs-wide" | "sm" | "md" | "lg" | "icon" | "icon-sm" | "fab";
+export type ButtonTheme = "surface" | "terminal";
+
+export type ButtonSize =
+  | "none"
+  | "xs"
+  | "xs-wide"
+  | "sm"
+  | "md"
+  | "lg"
+  | "icon"
+  | "icon-sm"
+  | "fab";
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant;
+  theme?: ButtonTheme;
   size?: ButtonSize;
   pill?: boolean;
+  active?: boolean;
 }
 
 const BASE =
   "inline-flex items-center justify-center gap-2 font-medium transition-colors disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40";
 
-const VARIANTS: Record<ButtonVariant, string> = {
-  primary:
-    "bg-primary-solid text-primary-foreground hover:bg-primary-solid-hover disabled:bg-control-off",
-  secondary:
-    "border border-border-control bg-surface text-muted-strong hover:bg-surface-hover disabled:opacity-40",
-  secondaryActive:
-    "border border-primary-border bg-primary-soft text-primary-strong disabled:opacity-40",
-  ghost:
-    "text-muted hover:bg-surface-hover hover:text-foreground disabled:opacity-40",
-  subtle:
-    "bg-primary-soft text-primary-strong hover:bg-primary-soft/70 disabled:opacity-40",
-  danger:
-    "bg-danger-solid text-danger-foreground hover:bg-danger-solid-hover disabled:opacity-40",
-  dangerGhost:
-    "text-danger hover:bg-danger-soft hover:text-danger-hover-text disabled:opacity-40",
-  link: "text-muted underline underline-offset-4 hover:text-foreground disabled:opacity-40",
-  primaryLink:
-    "text-primary-strong underline underline-offset-4 hover:text-primary disabled:opacity-40",
-  terminalGhost:
-    "text-terminal-muted hover:bg-terminal-active hover:text-terminal-text disabled:opacity-40",
-  terminalAccent:
-    "text-terminal-blue hover:bg-terminal-active hover:text-terminal-blue disabled:opacity-40",
-  terminalPrimary:
-    "bg-primary-solid text-primary-foreground hover:bg-primary-solid-hover disabled:opacity-40",
-  terminalDanger:
-    "text-terminal-red hover:bg-terminal-red/10 disabled:opacity-40",
-  terminalSecondary:
-    "border border-terminal-border-strong bg-terminal-panel text-terminal-text hover:bg-terminal-active disabled:opacity-40",
-  terminalRaised:
-    "border border-terminal-border-strong bg-terminal-active text-terminal-text hover:bg-terminal-active-strong disabled:opacity-40",
+const VARIANTS: Record<ButtonTheme, Record<ButtonVariant, string>> = {
+  surface: {
+    primary:
+      "bg-primary-solid text-primary-foreground hover:bg-primary-solid-hover disabled:bg-control-off",
+    secondary:
+      "border border-border-control bg-surface text-muted-strong hover:bg-surface-hover disabled:opacity-40",
+    ghost:
+      "text-muted hover:bg-surface-hover hover:text-foreground disabled:opacity-40",
+    danger:
+      "bg-danger-solid text-danger-foreground hover:bg-danger-solid-hover disabled:opacity-40",
+    dangerGhost:
+      "text-danger hover:bg-danger-soft hover:text-danger-hover-text disabled:opacity-40",
+    link: "text-muted underline underline-offset-4 hover:text-foreground disabled:opacity-40",
+    primaryLink:
+      "text-primary-strong underline underline-offset-4 hover:text-primary disabled:opacity-40",
+  },
+  terminal: {
+    primary:
+      "bg-primary-solid text-primary-foreground hover:bg-primary-solid-hover disabled:opacity-40",
+    secondary:
+      "border border-terminal-border-strong bg-terminal-active text-terminal-text hover:bg-terminal-active-strong disabled:opacity-40",
+    ghost:
+      "text-terminal-muted hover:bg-terminal-active hover:text-terminal-text disabled:opacity-40",
+    danger:
+      "bg-terminal-red/10 text-terminal-red hover:bg-terminal-red/20 disabled:opacity-40",
+    dangerGhost:
+      "text-terminal-red hover:bg-terminal-red/10 disabled:opacity-40",
+    link: "text-terminal-blue underline underline-offset-4 hover:text-terminal-text disabled:opacity-40",
+    primaryLink:
+      "text-terminal-blue underline underline-offset-4 hover:text-terminal-text disabled:opacity-40",
+  },
+};
+
+const ACTIVE: Record<ButtonTheme, string> = {
+  surface: "border border-primary-border bg-primary-soft text-primary-strong",
+  terminal: "bg-terminal-active text-terminal-blue",
 };
 
 const SIZES: Record<ButtonSize, string> = {
@@ -77,8 +88,10 @@ const SIZES: Record<ButtonSize, string> = {
 
 export default function Button({
   variant = "secondary",
+  theme = "surface",
   size = "sm",
   pill = false,
+  active = false,
   className,
   type = "button",
   ...props
@@ -88,7 +101,7 @@ export default function Button({
       type={type}
       className={cn(
         BASE,
-        VARIANTS[variant],
+        active ? ACTIVE[theme] : VARIANTS[theme][variant],
         SIZES[size],
         pill ? "rounded-full" : "rounded-lg",
         className

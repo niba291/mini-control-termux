@@ -142,7 +142,8 @@ export default function ViewOptions({
         aria-expanded={open}
         aria-haspopup="true"
         aria-label={TEXT.viewOptions.title}
-        variant={active ? "secondaryActive" : "secondary"}
+        variant="secondary"
+        active={active}
         size="none"
         pill
         className="relative h-10 w-10 px-0 text-sm shadow-sm hover:shadow md:h-auto md:w-auto md:px-4 md:py-2.5"

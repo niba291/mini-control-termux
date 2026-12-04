@@ -180,7 +180,8 @@ export default function FileToolbar({
 
       <div className="relative md:hidden">
         <Button
-          variant={filtersActive ? "secondaryActive" : "secondary"}
+          variant="secondary"
+          active={filtersActive}
           size="none"
           pill
           aria-label={TEXT.button.options}
