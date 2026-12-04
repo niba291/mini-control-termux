@@ -1,19 +1,17 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { downloadFile, FileEntry } from "@/utils/api";
 import FileItem from "@/components/ui/file-item";
 import Breadcrumb from "@/components/ui/breadcrumb";
 import ContextMenu, { MenuItem } from "@/components/ui/context-menu";
-import ViewOptions from "@/components/widget/view-options";
+import FileToolbar from "@/components/widget/file-toolbar";
 import Button from "@/components/ui/button";
 import Dialog from "@/components/ui/dialog";
 import EmptyState from "@/components/ui/empty-state";
 import ErrorState from "@/components/ui/error-state";
 import FileListSkeleton from "@/components/ui/file-list-skeleton";
 import Input from "@/components/ui/input";
-import ListItem from "@/components/ui/list-item";
-import MenuPanel from "@/components/ui/menu-panel";
 import { formatBytes, getMediaType } from "@/utils/media";
 import { TEXT } from "@/config/texts";
 import { buildBreadcrumbs } from "@/utils/paths";
@@ -167,7 +165,6 @@ export default function FileList({ path, onNavigate, onFileSelect }: FileListPro
     handleCancelDelete,
   } = useFileActions({ path, reload, onError: setError });
 
-  const [newMenuOpen, setNewMenuOpen] = useState(false);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -275,120 +272,21 @@ export default function FileList({ path, onNavigate, onFileSelect }: FileListPro
         className="hidden"
         onChange={handleFolderChange}
       />
-      <div className="flex items-center gap-4 px-6 py-3 border-b border-border">
-        <div className="relative flex-1 max-w-2xl">
-          <span className="absolute left-4 top-1/2 -translate-y-1/2 text-subtle text-sm">
-            🔍
-          </span>
-          <Input
-            variant="search"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder={TEXT.placeholder.search}
-          />
-        </div>
+      <FileToolbar
+        search={search}
+        onSearchChange={setSearch}
+        viewMode={viewMode}
+        onViewModeChange={setViewMode}
+        showHidden={showHidden}
+        onShowHiddenChange={setShowHidden}
+        typeFilter={typeFilter}
+        onTypeFilterChange={setTypeFilter}
+        onNewFolder={openCreate}
+        onUploadFile={openUploadDialog}
+        onUploadFolder={openFolderDialog}
+      />
 
-        <div className="ml-auto flex items-center gap-2">
-          <div
-            className="flex items-center rounded-md border border-border-control p-0.5"
-            role="group"
-            aria-label={TEXT.viewOptions.layout}
-          >
-            <button
-              type="button"
-              className={`flex h-8 w-8 items-center justify-center rounded text-base transition-colors ${
-                viewMode === "list"
-                  ? "bg-surface-active text-foreground"
-                  : "text-muted hover:bg-surface-hover"
-              }`}
-              onClick={() => setViewMode("list")}
-              aria-label={TEXT.viewOptions.listView}
-              title={TEXT.viewOptions.listView}
-              aria-pressed={viewMode === "list"}
-            >
-              ☷
-            </button>
-            <button
-              type="button"
-              className={`flex h-8 w-8 items-center justify-center rounded text-base transition-colors ${
-                viewMode === "grid"
-                  ? "bg-surface-active text-foreground"
-                  : "text-muted hover:bg-surface-hover"
-              }`}
-              onClick={() => setViewMode("grid")}
-              aria-label={TEXT.viewOptions.gridView}
-              title={TEXT.viewOptions.gridView}
-              aria-pressed={viewMode === "grid"}
-            >
-              ▦
-            </button>
-          </div>
-          <ViewOptions
-            showHidden={showHidden}
-            onShowHiddenChange={setShowHidden}
-            typeFilter={typeFilter}
-            onTypeFilterChange={setTypeFilter}
-          />
-          <div className="relative">
-            <Button
-              variant="secondary"
-              size="lg"
-              pill
-              className="gap-2 pl-4 pr-5 shadow-sm hover:shadow"
-              onClick={() => setNewMenuOpen((open) => !open)}
-            >
-              <span className="text-primary text-lg leading-none">+</span>
-              {TEXT.button.new}
-            </Button>
-
-            {newMenuOpen && (
-              <>
-                <div
-                  className="fixed inset-0 z-10"
-                  onClick={() => setNewMenuOpen(false)}
-                />
-                <MenuPanel
-                  elevation="lg"
-                  className="absolute right-0 mt-2 w-52 py-2 z-20"
-                >
-                  <ListItem
-                    size="lg"
-                    leading={<span className="leading-none">📁</span>}
-                    onClick={() => {
-                      setNewMenuOpen(false);
-                      openCreate();
-                    }}
-                  >
-                    {TEXT.button.newFolder}
-                  </ListItem>
-                  <ListItem
-                    size="lg"
-                    leading={<span className="leading-none">📤</span>}
-                    onClick={() => {
-                      setNewMenuOpen(false);
-                      openUploadDialog();
-                    }}
-                  >
-                    {TEXT.button.uploadFile}
-                  </ListItem>
-                  <ListItem
-                    size="lg"
-                    leading={<span className="leading-none">📂</span>}
-                    onClick={() => {
-                      setNewMenuOpen(false);
-                      openFolderDialog();
-                    }}
-                  >
-                    {TEXT.button.uploadFolder}
-                  </ListItem>
-                </MenuPanel>
-              </>
-            )}
-          </div>
-        </div>
-      </div>
-
-      <div className="flex items-center justify-between gap-3 px-6 py-2.5 border-b border-border">
+      <div className="flex items-center justify-between gap-3 border-b border-border px-3 py-2.5 md:px-6">
         <Breadcrumb
           items={breadcrumbs}
           onSelect={onNavigate}

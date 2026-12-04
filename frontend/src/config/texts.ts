@@ -32,6 +32,7 @@ export const TEXT = {
   },
   button: {
     new: "Nuevo",
+    options: "Opciones",
     newFolder: "Nueva carpeta",
     uploadFile: "Subir archivo",
     uploadFolder: "Subir carpeta",
