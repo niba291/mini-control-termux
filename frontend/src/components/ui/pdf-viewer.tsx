@@ -5,12 +5,12 @@ import {
   useEffect,
   useRef,
   useState,
-  type TouchEvent as ReactTouchEvent,
 } from "react";
 import { Document, Page } from "react-pdf";
 import Button from "@/components/ui/button";
 import { TEXT } from "@/config/texts";
 import { cn } from "@/utils/cn";
+import { useSwipeNavigation } from "@/hooks/use-swipe-navigation";
 import "@/utils/pdf";
 
 interface PdfViewerProps {
@@ -30,7 +30,6 @@ const MAX_ZOOM = 2.5;
 const MAX_PAGE_WIDTH = 1100;
 const VIEWER_PADDING = 32;
 const EXPANDED_PADDING = 16;
-const SWIPE_DISTANCE = 48;
 const THUMBNAIL_WIDTH = 64;
 
 function resolvePage(
@@ -132,9 +131,6 @@ export default function PdfViewer({ fileUrl, fileName }: PdfViewerProps) {
   const autoFitRef = useRef(true);
   const isFullscreenRef = useRef(false);
   const pageRatioRef = useRef(0);
-  const touchStartRef = useRef<{ x: number; y: number; time: number } | null>(
-    null
-  );
   const state = pdfState.fileUrl === fileUrl
     ? pdfState
     : { fileUrl, page: 1, pageCount: 0, zoom: 1 };
@@ -189,88 +185,18 @@ export default function PdfViewer({ fileUrl, fileName }: PdfViewerProps) {
     updateState({ zoom: Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom)) });
   };
 
-  const handleTouchStart = (event: ReactTouchEvent<HTMLDivElement>) => {
-    if (event.touches.length !== 1) {
-      touchStartRef.current = null;
-      return;
-    }
-
-    const touch = event.touches[0];
-    touchStartRef.current = {
-      x: touch.clientX,
-      y: touch.clientY,
-      time: Date.now(),
-    };
+  const isContainerScrollable = () => {
+    const container = containerRef.current;
+    return !!container && container.scrollWidth > container.clientWidth + 1;
   };
 
-  const handleTouchEnd = (event: ReactTouchEvent<HTMLDivElement>) => {
-    const start = touchStartRef.current;
-    touchStartRef.current = null;
-    const touch = event.changedTouches[0];
-    if (!start || !touch) return;
-
-    const deltaX = touch.clientX - start.x;
-    const deltaY = touch.clientY - start.y;
-    const elapsed = Date.now() - start.time;
-
-    if (elapsed > 700) return;
-    if (Math.abs(deltaX) < SWIPE_DISTANCE) return;
-    if (Math.abs(deltaX) < Math.abs(deltaY) * 1.4) return;
-
-    const container = containerRef.current;
-    if (container && container.scrollWidth > container.clientWidth + 1) return;
-
-    changePage(deltaX < 0 ? 1 : -1);
-  };
-
-  useEffect(() => {
-    if (state.pageCount < 1) return;
-
-    const container = containerRef.current;
-    if (!container) return;
-
-    const handleTouchMove = (event: TouchEvent) => {
-      const start = touchStartRef.current;
-      if (!start || event.touches.length !== 1) return;
-
-      const touch = event.touches[0];
-      const deltaX = touch.clientX - start.x;
-      const deltaY = touch.clientY - start.y;
-
-      if (Math.abs(deltaX) < 12) return;
-      if (Math.abs(deltaX) < Math.abs(deltaY)) return;
-      if (container.scrollWidth > container.clientWidth + 1) return;
-
-      if (event.cancelable) event.preventDefault();
-    };
-
-    container.addEventListener("touchmove", handleTouchMove, {
-      passive: false,
-    });
-
-    return () => container.removeEventListener("touchmove", handleTouchMove);
-  }, [state.pageCount]);
-
-  useEffect(() => {
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.defaultPrevented) return;
-      if (event.altKey || event.ctrlKey || event.metaKey) return;
-      if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
-
-      const target = event.target as HTMLElement | null;
-      if (
-        target?.closest("input, textarea, select, [contenteditable='true']")
-      ) {
-        return;
-      }
-
-      event.preventDefault();
-      changePage(event.key === "ArrowLeft" ? -1 : 1);
-    };
-
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [changePage]);
+  const { handleTouchStart, handleTouchEnd } = useSwipeNavigation({
+    enabled: state.pageCount > 0,
+    onPrevious: () => changePage(-1),
+    onNext: () => changePage(1),
+    touchMoveTargetRef: containerRef,
+    canSwipe: () => !isContainerScrollable(),
+  });
 
   const fitZoomForRatio = useCallback((ratio: number) => {
     const container = containerRef.current;

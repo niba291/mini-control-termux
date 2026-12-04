@@ -11,8 +11,12 @@ import SectionLabel from "@/components/ui/section-label";
 import ViewOptions, {
   ViewOptionsContent,
 } from "@/components/widget/view-options";
+import {
+  ViewModeList,
+  ViewModeToggle,
+  type ViewMode,
+} from "@/components/widget/view-mode-options";
 
-type ViewMode = "list" | "grid";
 type OpenMenu = "new" | "mobile" | null;
 
 interface FileToolbarProps {
@@ -97,40 +101,7 @@ export default function FileToolbar({
       </div>
 
       <div className="hidden items-center gap-2 md:ml-auto md:flex">
-        <div
-          className="flex items-center rounded-md border border-border-control p-0.5"
-          role="group"
-          aria-label={TEXT.viewOptions.layout}
-        >
-          <button
-            type="button"
-            className={`flex h-8 w-8 items-center justify-center rounded text-base transition-colors ${
-              viewMode === "list"
-                ? "bg-surface-active text-foreground"
-                : "text-muted hover:bg-surface-hover"
-            }`}
-            onClick={() => onViewModeChange("list")}
-            aria-label={TEXT.viewOptions.listView}
-            title={TEXT.viewOptions.listView}
-            aria-pressed={viewMode === "list"}
-          >
-            ☷
-          </button>
-          <button
-            type="button"
-            className={`flex h-8 w-8 items-center justify-center rounded text-base transition-colors ${
-              viewMode === "grid"
-                ? "bg-surface-active text-foreground"
-                : "text-muted hover:bg-surface-hover"
-            }`}
-            onClick={() => onViewModeChange("grid")}
-            aria-label={TEXT.viewOptions.gridView}
-            title={TEXT.viewOptions.gridView}
-            aria-pressed={viewMode === "grid"}
-          >
-            ▦
-          </button>
-        </div>
+        <ViewModeToggle value={viewMode} onChange={onViewModeChange} />
 
         <ViewOptions
           showHidden={showHidden}
@@ -226,34 +197,7 @@ export default function FileToolbar({
                 <SectionLabel className="px-4 pt-1 pb-1.5">
                   {TEXT.viewOptions.title}
                 </SectionLabel>
-                <div className="px-2 pb-1">
-                  <ListItem
-                    size="sm"
-                    active={viewMode === "list"}
-                    leading={<span className="text-base leading-none">☷</span>}
-                    trailing={
-                      viewMode === "list" ? (
-                        <span className="text-xs">✓</span>
-                      ) : undefined
-                    }
-                    onClick={() => onViewModeChange("list")}
-                  >
-                    {TEXT.viewOptions.listView}
-                  </ListItem>
-                  <ListItem
-                    size="sm"
-                    active={viewMode === "grid"}
-                    leading={<span className="text-base leading-none">▦</span>}
-                    trailing={
-                      viewMode === "grid" ? (
-                        <span className="text-xs">✓</span>
-                      ) : undefined
-                    }
-                    onClick={() => onViewModeChange("grid")}
-                  >
-                    {TEXT.viewOptions.gridView}
-                  </ListItem>
-                </div>
+                <ViewModeList value={viewMode} onChange={onViewModeChange} />
 
                 <div className="my-1 border-t border-border-subtle" />
 
