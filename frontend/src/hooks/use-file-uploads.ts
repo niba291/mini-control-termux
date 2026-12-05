@@ -13,7 +13,7 @@ function isExternalFileDrag(dataTransfer: DataTransfer) {
   );
 }
 
-interface UploadJob {
+export interface UploadJob {
   id: string;
   name: string;
   size: number;

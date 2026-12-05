@@ -1,18 +1,13 @@
 "use client";
 
 import { useEffect, useMemo, useRef } from "react";
-import { downloadFile, FileEntry } from "@/utils/api";
+import { FileEntry } from "@/utils/api";
 import FileItem from "@/components/ui/file-item";
-import Breadcrumb from "@/components/ui/breadcrumb";
-import ContextMenu, { MenuItem } from "@/components/ui/context-menu";
 import FileToolbar from "@/components/widget/file-toolbar";
-import Button from "@/components/ui/button";
-import Dialog from "@/components/ui/dialog";
 import EmptyState from "@/components/ui/empty-state";
 import ErrorState from "@/components/ui/error-state";
 import FileListSkeleton from "@/components/ui/file-list-skeleton";
-import Input from "@/components/ui/input";
-import { formatBytes, getMediaType } from "@/utils/media";
+import { getMediaType } from "@/utils/media";
 import { TEXT } from "@/config/texts";
 import { buildBreadcrumbs } from "@/utils/paths";
 import { useFileListing } from "@/hooks/use-file-listing";
@@ -23,11 +18,18 @@ import { useFileActions } from "@/hooks/use-file-actions";
 import { useFileMove } from "@/hooks/use-file-move";
 import { useContextMenu } from "@/hooks/use-context-menu";
 import { useInfiniteScroll } from "@/hooks/use-infinite-scroll";
+import { useFileSort } from "@/hooks/use-file-sort";
+import FileSortHeader from "@/components/widget/file-sort-header";
+import FileListHeader from "@/components/widget/file-list-header";
+import FileClipboardBanner from "@/components/widget/file-clipboard-banner";
+import FileContextMenu from "@/components/widget/file-context-menu";
+import FileUploadPanel from "@/components/widget/file-upload-panel";
 import {
-  FileSortField,
-  SortDirection,
-  useFileSort,
-} from "@/hooks/use-file-sort";
+  DeleteDialog,
+  NewFolderDialog,
+  RenameDialog,
+  UploadDialog,
+} from "@/components/widget/file-dialogs";
 
 interface FileListProps {
   path: string;
@@ -35,44 +37,11 @@ interface FileListProps {
   onFileSelect: (entry: FileEntry, mediaEntries: FileEntry[]) => void;
 }
 
-interface SortHeaderProps {
-  field: FileSortField;
-  label: string;
-  activeField: FileSortField;
-  direction: SortDirection;
-  onSort: (field: FileSortField) => void;
-}
-
-function SortHeader({
-  field,
-  label,
-  activeField,
-  direction,
-  onSort,
-}: SortHeaderProps) {
-  const isActive = field === activeField;
-
-  return (
-    <div
-      role="columnheader"
-      aria-sort={
-        isActive ? (direction === "asc" ? "ascending" : "descending") : "none"
-      }
-    >
-      <button
-        type="button"
-        className="inline-flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wide text-muted hover:text-foreground"
-        onClick={() => onSort(field)}
-        aria-label={`Ordenar por ${label}`}
-      >
-        {label}
-        {isActive && <span aria-hidden="true">{direction === "asc" ? "↑" : "↓"}</span>}
-      </button>
-    </div>
-  );
-}
-
-export default function FileList({ path, onNavigate, onFileSelect }: FileListProps) {
+export default function FileList({
+  path,
+  onNavigate,
+  onFileSelect,
+}: FileListProps) {
   const { sort, toggleSort } = useFileSort();
   const {
     entries,
@@ -99,13 +68,17 @@ export default function FileList({ path, onNavigate, onFileSelect }: FileListPro
     showHidden,
     typeFilter,
   });
-  const navigableMedia = filteredEntries.filter((entry) => {
-    const type = getMediaType(entry.name);
-    return (
-      !entry.is_dir &&
-      (type === "image" || type === "video" || type === "audio")
-    );
-  });
+  const navigableMedia = useMemo(
+    () =>
+      filteredEntries.filter((entry) => {
+        const type = getMediaType(entry.name);
+        return (
+          !entry.is_dir &&
+          (type === "image" || type === "video" || type === "audio")
+        );
+      }),
+    [filteredEntries]
+  );
   const {
     clipboard,
     setClipboard,
@@ -181,81 +154,6 @@ export default function FileList({ path, onNavigate, onFileSelect }: FileListPro
   });
 
   const breadcrumbs = useMemo(() => buildBreadcrumbs(path), [path]);
-  const countLabel = TEXT.files.itemCount(total);
-  const uploadTotalBytes = uploadJobs.reduce((total, job) => total + job.size, 0);
-  const uploadLoadedBytes = uploadJobs.reduce(
-    (total, job) => total + job.loaded,
-    0
-  );
-  const uploadProgress = uploadTotalBytes > 0
-    ? Math.min(100, Math.round((uploadLoadedBytes / uploadTotalBytes) * 100))
-    : 0;
-  const completedUploads = uploadJobs.filter(
-    (job) => job.status === "completed"
-  ).length;
-
-  const handleDownload = (entry: FileEntry) => {
-    downloadFile(entry.path, entry.name);
-  };
-
-  const menuItems: MenuItem[] = menu?.entry
-    ? [
-        ...(menu.entry.is_dir
-          ? []
-          : [
-              {
-                label: TEXT.action.download,
-                icon: "⬇️",
-                onClick: () => handleDownload(menu.entry!),
-              },
-            ]),
-        {
-          label: TEXT.action.cut,
-          icon: "✂️",
-          onClick: () => setClipboard(menu.entry!),
-        },
-        {
-          label: TEXT.action.rename,
-          icon: "✏️",
-          onClick: () => handleStartRename(menu.entry!),
-        },
-        {
-          label: TEXT.action.delete,
-          icon: "🗑️",
-          danger: true,
-          onClick: () => handleStartDelete(menu.entry!),
-        },
-      ]
-    : [
-        ...(clipboard
-          ? [
-              {
-                label: TEXT.files.pasteName(clipboard.name),
-                icon: "📋",
-                onClick: handlePaste,
-              },
-            ]
-          : []),
-        {
-          label: TEXT.action.newFolder,
-          icon: "📁",
-          onClick: () => {
-            openCreate();
-          },
-        },
-        {
-          label: TEXT.action.uploadFile,
-          icon: "📤",
-          onClick: () => {
-            openUploadDialog();
-          },
-        },
-        {
-          label: TEXT.action.uploadFolder,
-          icon: "📂",
-          onClick: openFolderDialog,
-        },
-      ];
 
   return (
     <div
@@ -286,81 +184,57 @@ export default function FileList({ path, onNavigate, onFileSelect }: FileListPro
         onUploadFolder={openFolderDialog}
       />
 
-      <div className="flex items-center justify-between gap-3 border-b border-border px-3 py-2.5 md:px-6">
-        <Breadcrumb
-          items={breadcrumbs}
-          onSelect={onNavigate}
-          onDropOnPath={handleDropOnPath}
-        />
-        <div className="flex items-center gap-2 shrink-0">
-          <span className="text-[11px] text-muted whitespace-nowrap">
-            {loading && total === 0 ? (
-              <span
-                className="inline-block h-3 w-16 animate-pulse rounded bg-surface-active align-middle"
-                aria-hidden="true"
-              />
-            ) : (
-              countLabel
-            )}
-          </span>
-          {loading && (
-            <span className="text-[10px] text-muted animate-pulse">
-              cargando…
-            </span>
-          )}
-        </div>
-      </div>
+      <FileListHeader
+        breadcrumbs={breadcrumbs}
+        total={total}
+        loading={loading}
+        onNavigate={onNavigate}
+        onDropOnPath={handleDropOnPath}
+      />
 
       {clipboard && (
-        <div className="flex items-center justify-between gap-3 px-6 py-2 bg-primary-soft border-b border-primary-border text-xs text-primary-strong">
-          <span className="truncate">
-            ✂️ <strong>{clipboard.name}</strong> listo para pegar — abre una
-            carpeta y usa «Pegar» (click derecho en el fondo)
-          </span>
-          <Button
-            variant="primaryLink"
-            size="none"
-            onClick={() => setClipboard(null)}
-            className="shrink-0"
-          >
-            Cancelar
-          </Button>
-        </div>
+        <FileClipboardBanner
+          name={clipboard.name}
+          onCancel={() => setClipboard(null)}
+        />
       )}
 
-      <div ref={scrollContainerRef} className={`flex-1 overflow-auto ${viewMode === "grid" ? "px-6" : ""} py-4`}>
+      <div
+        ref={scrollContainerRef}
+        className={`flex-1 overflow-auto ${viewMode === "grid" ? "px-6" : ""} py-4`}
+      >
         {error ? (
           <ErrorState message={error} onRetry={reload} />
         ) : (
           <div
             className="overflow-hidden"
-            onContextMenu={(e) => {
-              e.preventDefault();
-              openBackgroundMenu(e.clientX, e.clientY);
+            onContextMenu={(event) => {
+              event.preventDefault();
+              openBackgroundMenu(event.clientX, event.clientY);
             }}
-            onClick={(e) => {
-              if (e.target === e.currentTarget) {
-                openBackgroundMenu(e.clientX, e.clientY);
+            onClick={(event) => {
+              if (event.target === event.currentTarget) {
+                openBackgroundMenu(event.clientX, event.clientY);
               }
             }}
           >
             {viewMode === "list" && (
               <div className="grid grid-cols-[1fr_110px_190px_40px] gap-4 px-4 py-2.5 border-b border-border-subtle">
-                <SortHeader
+                <FileSortHeader
                   field="name"
                   label={TEXT.label.name}
                   activeField={sort.field}
                   direction={sort.direction}
                   onSort={toggleSort}
                 />
-                <SortHeader
+                <FileSortHeader
                   field="size"
                   label={TEXT.label.size}
                   activeField={sort.field}
                   direction={sort.direction}
                   onSort={toggleSort}
                 />
-                <SortHeader
+                <FileSortHeader
                   field="date"
                   label={TEXT.label.modified}
                   activeField={sort.field}
@@ -403,7 +277,7 @@ export default function FileList({ path, onNavigate, onFileSelect }: FileListPro
                   key={entry.path}
                   entry={entry}
                   viewMode={viewMode}
-                  onEnter={(e) => onNavigate(e.path)}
+                  onEnter={(item) => onNavigate(item.path)}
                   onSelect={(selectedEntry) =>
                     onFileSelect(selectedEntry, navigableMedia)
                   }
@@ -428,240 +302,67 @@ export default function FileList({ path, onNavigate, onFileSelect }: FileListPro
         )}
       </div>
 
-      <Dialog
+      <NewFolderDialog
         open={creating}
-        title={TEXT.modal.newFolder}
-        onSubmit={handleCreate}
+        name={folderName}
         error={createError}
-        actions={
-          <>
-            <Button
-              variant="ghost"
-              size="md"
-              pill
-              onClick={handleCancelCreate}
-            >
-              {TEXT.button.cancel}
-            </Button>
-            <Button
-              type="submit"
-              variant="primary"
-              size="md"
-              pill
-              disabled={!folderName.trim()}
-            >
-              {TEXT.button.create}
-            </Button>
-          </>
-        }
-      >
-        <Input
-          ref={folderInputRef}
-          autoFocus
-          value={folderName}
-          onChange={(e) => {
-            setFolderName(e.target.value);
-            setCreateError(null);
-          }}
-          placeholder={TEXT.placeholder.folderName}
-        />
-      </Dialog>
+        inputRef={folderInputRef}
+        onNameChange={(value) => {
+          setFolderName(value);
+          setCreateError(null);
+        }}
+        onSubmit={handleCreate}
+        onCancel={handleCancelCreate}
+      />
 
-      <Dialog
+      <UploadDialog
         open={uploading}
-        title={TEXT.modal.uploadFile}
         error={uploadError}
-        actions={
-          <>
-            <Button
-              variant="ghost"
-              size="md"
-              pill
-              onClick={handleCancelUpload}
-            >
-              {TEXT.button.cancel}
-            </Button>
-            <Button
-              variant="primary"
-              size="md"
-              pill
-              onClick={handleUpload}
-              disabled={selectedFiles.length === 0}
-            >
-              {TEXT.button.upload}
-            </Button>
-          </>
-        }
-      >
-        <Input
-          ref={fileInputRef}
-          variant="file"
-          type="file"
-          multiple
-          onChange={handleFileChange}
-        />
-        {selectedFiles.length > 0 && (
-          <div className="mt-3 space-y-2">
-            <p className="text-xs text-muted truncate">
-              📄 {selectedFiles.length === 1
-                ? `${selectedFiles[0].name} (${formatBytes(selectedFiles[0].size)})`
-                : TEXT.message.filesSelected(selectedFiles.length)}
-            </p>
-          </div>
-        )}
-      </Dialog>
+        files={selectedFiles}
+        inputRef={fileInputRef}
+        onFilesChange={handleFileChange}
+        onSubmit={handleUpload}
+        onCancel={handleCancelUpload}
+      />
 
-      <Dialog
-        open={!!renaming}
-        title={TEXT.modal.rename}
-        onSubmit={handleRename}
+      <RenameDialog
+        entry={renaming}
+        name={renameName}
         error={renameError}
-        actions={
-          <>
-            <Button
-              variant="ghost"
-              size="md"
-              pill
-              onClick={handleCancelRename}
-            >
-              {TEXT.button.cancel}
-            </Button>
-            <Button
-              type="submit"
-              variant="primary"
-              size="md"
-              pill
-              disabled={!renameName.trim()}
-            >
-              {TEXT.button.rename}
-            </Button>
-          </>
-        }
-      >
-        <Input
-          ref={renameInputRef}
-          autoFocus
-          value={renameName}
-          onChange={(e) => {
-            setRenameName(e.target.value);
-            setRenameError(null);
-          }}
-        />
-      </Dialog>
+        inputRef={renameInputRef}
+        onNameChange={(value) => {
+          setRenameName(value);
+          setRenameError(null);
+        }}
+        onSubmit={handleRename}
+        onCancel={handleCancelRename}
+      />
 
-      <Dialog
-        open={!!deleting}
-        title={deleting ? TEXT.modal.confirmDelete(deleting.name) : ""}
-        titleClassName="mb-2"
-        actions={
-          <>
-            <Button
-              variant="ghost"
-              size="md"
-              pill
-              onClick={handleCancelDelete}
-            >
-              {TEXT.button.cancel}
-            </Button>
-            <Button variant="danger" size="md" pill onClick={handleDelete}>
-              {TEXT.button.delete}
-            </Button>
-          </>
-        }
-      >
-        <p className="text-sm text-muted">{TEXT.message.cannotUndo}</p>
-      </Dialog>
+      <DeleteDialog
+        entry={deleting}
+        onConfirm={handleDelete}
+        onCancel={handleCancelDelete}
+      />
 
-      {dragOverFiles && (
-        <div className="absolute inset-3 z-70 pointer-events-none flex items-center justify-center rounded-2xl border-2 border-dashed border-primary bg-primary-soft/95 backdrop-blur-sm">
-          <div className="text-center">
-            <span className="block text-4xl mb-2">📤</span>
-            <p className="text-sm font-medium text-primary-strong">
-              {TEXT.message.dropFiles}
-            </p>
-          </div>
-        </div>
-      )}
+      <FileUploadPanel
+        dragOverFiles={dragOverFiles}
+        preparingDrop={preparingDrop}
+        jobs={uploadJobs}
+        onClearFinished={clearFinishedUploads}
+      />
 
-      {(uploadJobs.length > 0 || preparingDrop) && (
-        <div className="fixed bottom-4 left-4 z-80 max-h-[min(60vh,32rem)] w-[min(360px,calc(100vw-2rem))] space-y-2 overflow-y-auto">
-          <div className="flex items-center justify-between px-1 text-xs font-medium text-muted">
-            <span>{TEXT.message.uploads}</span>
-            <Button
-              variant="ghost"
-              size="none"
-              className="text-xs"
-              onClick={clearFinishedUploads}
-            >
-              {TEXT.message.clearUploads}
-            </Button>
-          </div>
-          {preparingDrop && uploadJobs.length === 0 && (
-            <div className="rounded-xl border border-border bg-surface/95 p-3 text-xs text-muted shadow-2xl backdrop-blur">
-              <span className="animate-pulse">{TEXT.message.preparingUploads}</span>
-              <div
-                className="mt-2 h-1.5 overflow-hidden rounded-full bg-surface-active"
-                role="progressbar"
-                aria-label={TEXT.message.uploads}
-              >
-                <div className="h-full w-1/3 animate-pulse rounded-full bg-primary-solid" />
-              </div>
-            </div>
-          )}
-          {uploadJobs.length > 0 && (
-            <div className="rounded-xl border border-border bg-surface/95 p-3 shadow-2xl backdrop-blur">
-              <div className="mb-1.5 flex items-center justify-between gap-3 text-[10px] text-muted">
-                <span>{completedUploads} / {uploadJobs.length} archivos</span>
-                <span>{formatBytes(uploadLoadedBytes)} / {formatBytes(uploadTotalBytes)}</span>
-              </div>
-              <div
-                className="h-1.5 overflow-hidden rounded-full bg-surface-active"
-                role="progressbar"
-                aria-label={TEXT.message.uploads}
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-valuenow={uploadProgress}
-              >
-                <div
-                  className="h-full rounded-full bg-primary-solid transition-[width] duration-200"
-                  style={{ width: `${uploadProgress}%` }}
-                />
-              </div>
-            </div>
-          )}
-          {uploadJobs.map((job) => (
-            <div key={job.id} className="rounded-xl border border-border bg-surface/95 p-3 shadow-2xl backdrop-blur">
-              <div className="flex items-center gap-3">
-                <span className="text-lg">{job.status === "completed" ? "✅" : job.status === "failed" ? "⚠️" : "📤"}</span>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-xs font-medium text-foreground" title={job.name}>{job.name}</p>
-                  <p className="mt-0.5 text-[10px] text-muted">
-                    {job.status === "completed"
-                      ? TEXT.message.uploadComplete
-                      : job.status === "failed"
-                        ? job.error || TEXT.message.uploadFailed
-                        : `${job.progress}% · ${formatBytes(job.loaded)} / ${formatBytes(job.size)}`}
-                  </p>
-                </div>
-              </div>
-              {job.status === "uploading" && (
-                <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-surface-active">
-                  <div className="h-full rounded-full bg-primary-solid transition-all duration-200" style={{ width: `${job.progress}%` }} />
-                </div>
-              )}
-            </div>
-          ))}
-        </div>
-      )}
-
-      {menu && (
-        <ContextMenu
-          x={menu.x}
-          y={menu.y}
-          items={menuItems}
-          onClose={closeMenu}
-        />
-      )}
+      <FileContextMenu
+        menu={menu}
+        clipboard={clipboard}
+        onCut={setClipboard}
+        onRename={handleStartRename}
+        onDelete={handleStartDelete}
+        onPaste={handlePaste}
+        onNewFolder={openCreate}
+        onUploadFile={openUploadDialog}
+        onUploadFolder={openFolderDialog}
+        onClose={closeMenu}
+      />
     </div>
   );
 }
