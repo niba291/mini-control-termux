@@ -15,31 +15,26 @@ import { cn } from "@/utils/cn";
 const THUMBNAIL_WIDTH = 64;
 const VISIBILITY_MARGIN = "160px";
 
-type VisibilityCallback = () => void;
+type VisibilityCallback = (visible: boolean) => void;
 
 function useSharedObserver() {
   const observerRef = useRef<IntersectionObserver | null>(null);
   const callbacksRef = useRef(new Map<Element, VisibilityCallback>());
 
   const register = useCallback(
-    (node: Element, onVisible: VisibilityCallback) => {
+    (node: Element, onVisibilityChange: VisibilityCallback) => {
       if (!observerRef.current) {
         observerRef.current = new IntersectionObserver(
           (entries) => {
             for (const entry of entries) {
-              if (!entry.isIntersecting) continue;
-              const callback = callbacksRef.current.get(entry.target);
-              if (!callback) continue;
-              callbacksRef.current.delete(entry.target);
-              observerRef.current?.unobserve(entry.target);
-              callback();
+              callbacksRef.current.get(entry.target)?.(entry.isIntersecting);
             }
           },
           { rootMargin: VISIBILITY_MARGIN }
         );
       }
 
-      callbacksRef.current.set(node, onVisible);
+      callbacksRef.current.set(node, onVisibilityChange);
       observerRef.current.observe(node);
 
       return () => {
@@ -76,17 +71,13 @@ const PdfThumbnail = memo(function PdfThumbnail({
   register,
 }: PdfThumbnailProps) {
   const [visible, setVisible] = useState(false);
-  const visibleRef = useRef(false);
   const ref = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     const node = ref.current;
-    if (!node || visibleRef.current) return;
+    if (!node) return;
 
-    return register(node, () => {
-      visibleRef.current = true;
-      setVisible(true);
-    });
+    return register(node, setVisible);
   }, [register]);
 
   return (
