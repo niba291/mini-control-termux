@@ -10,16 +10,13 @@ RUN cargo build --release --locked
 
 FROM debian:bookworm-slim AS runtime
 
-RUN useradd --system --uid 10001 --no-create-home app
-
 WORKDIR /app
 
 COPY --from=builder /app/target/release/mini-control-termux-backend /usr/local/bin/backend
 
-RUN mkdir -p /data \
-    && chown app:app /data
+RUN mkdir -p /data
 
-USER app
+USER root
 
 ENV POCKET_HOST=0.0.0.0
 ENV POCKET_PORT=8080
