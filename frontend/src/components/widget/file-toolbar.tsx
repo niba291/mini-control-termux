@@ -3,17 +3,14 @@
 import { useEffect, useRef, useState } from "react";
 import { FileTypeFilter } from "@/utils/media";
 import { TEXT } from "@/config/texts";
-import { Button } from "@/components/ui/buttons";
+import { Button, ListItem } from "@/components/ui/buttons";
 import { Input } from "@/components/ui/inputs";
-import { ListItem } from "@/components/ui/buttons";
 import { MenuPanel } from "@/components/ui/overlays";
 import SectionLabel from "@/components/ui/section-label";
 import ViewOptions, {
   ViewOptionsContent,
 } from "@/components/widget/view-options";
-import {
-  ViewModeList,
-  ViewModeToggle,
+import ViewModeOptions, {
   type ViewMode,
 } from "@/components/widget/view-mode-options";
 
@@ -101,7 +98,7 @@ export default function FileToolbar({
       </div>
 
       <div className="hidden items-center gap-2 md:ml-auto md:flex">
-        <ViewModeToggle value={viewMode} onChange={onViewModeChange} />
+        <ViewModeOptions value={viewMode} onChange={onViewModeChange} />
 
         <ViewOptions
           showHidden={showHidden}
@@ -197,7 +194,11 @@ export default function FileToolbar({
                 <SectionLabel className="px-4 pt-1 pb-1.5">
                   {TEXT.viewOptions.title}
                 </SectionLabel>
-                <ViewModeList value={viewMode} onChange={onViewModeChange} />
+                <ViewModeOptions
+                  value={viewMode}
+                  onChange={onViewModeChange}
+                  variant="list"
+                />
 
                 <div className="my-1 border-t border-border-subtle" />
 
