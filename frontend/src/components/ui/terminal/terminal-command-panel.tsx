@@ -5,11 +5,9 @@ import { QUICK_COMMAND_GROUPS } from "@/utils/commands";
 import { SavedCommand } from "@/utils/saved-commands";
 import { ServiceRecord } from "@/utils/terminal";
 import { savedCommandText } from "@/utils/terminal-format";
-import { Button } from "@/components/ui/buttons";
+import { Button, ListItem } from "@/components/ui/buttons";
 import { EmptyState } from "@/components/ui/feedback";
-import { IconButton } from "@/components/ui/buttons";
 import { Input } from "@/components/ui/inputs";
-import { ListItem } from "@/components/ui/buttons";
 import { MenuPanel } from "@/components/ui/overlays";
 import SectionLabel from "@/components/ui/section-label";
 
@@ -193,50 +191,70 @@ export default function TerminalCommandPanel({
                       </div>
                       {deleteId === item.id ? (
                         <div className="flex items-center gap-1 shrink-0">
-                          <IconButton
-                            size="xs"
-                            tone="danger"
-                            label={TEXT.terminal.yes}
+                          <Button
+                            theme="terminal"
+                            variant="dangerGhost"
+                            size="icon-sm"
+                            title={TEXT.terminal.yes}
+                            aria-label={TEXT.terminal.yes}
                             onClick={() => onDeleteSaved(item.id)}
                           >
                             {TEXT.terminal.yes}
-                          </IconButton>
-                          <IconButton
-                            size="xs"
-                            label={TEXT.terminal.no}
+                          </Button>
+                          <Button
+                            theme="terminal"
+                            variant="ghost"
+                            size="icon-sm"
+                            title={TEXT.terminal.no}
+                            aria-label={TEXT.terminal.no}
                             onClick={onCancelDelete}
                           >
                             {TEXT.terminal.no}
-                          </IconButton>
+                          </Button>
                         </div>
                       ) : (
                         <div className="flex items-center gap-0.5 shrink-0">
-                          <IconButton
-                            tone="success"
-                            label={TEXT.terminal.run}
+                          <Button
+                            theme="terminal"
+                            variant="ghost"
+                            size="icon-sm"
+                            title={TEXT.terminal.run}
+                            aria-label={TEXT.terminal.run}
                             onClick={() => onRunSaved(item)}
                             disabled={!!activeService}
                           >
                             ▶
-                          </IconButton>
-                          <IconButton
-                            label={TEXT.terminal.useInInput}
+                          </Button>
+                          <Button
+                            theme="terminal"
+                            variant="ghost"
+                            size="icon-sm"
+                            title={TEXT.terminal.useInInput}
+                            aria-label={TEXT.terminal.useInInput}
                             onClick={() => onUseSaved(item)}
                           >
                             ↳
-                          </IconButton>
-                          <IconButton
-                            label={TEXT.common.edit}
+                          </Button>
+                          <Button
+                            theme="terminal"
+                            variant="ghost"
+                            size="icon-sm"
+                            title={TEXT.common.edit}
+                            aria-label={TEXT.common.edit}
                             onClick={() => onEditSaved(item)}
                           >
                             ✏️
-                          </IconButton>
-                          <IconButton
-                            label={TEXT.common.delete}
+                          </Button>
+                          <Button
+                            theme="terminal"
+                            variant="ghost"
+                            size="icon-sm"
+                            title={TEXT.common.delete}
+                            aria-label={TEXT.common.delete}
                             onClick={() => onRequestDelete(item.id)}
                           >
                             🗑️
-                          </IconButton>
+                          </Button>
                         </div>
                       )}
                     </div>
