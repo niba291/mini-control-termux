@@ -1,32 +1,19 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { createDirectory, listFiles, uploadFile } from "@/utils/api";
 import { TEXT } from "@/config/texts";
-import { joinPath } from "@/utils/paths";
-
-function isExternalFileDrag(dataTransfer: DataTransfer) {
-  const types = Array.from(dataTransfer.types);
-  return (
-    types.includes("Files") &&
-    !types.includes("application/x-file-entry")
-  );
-}
-
-export interface UploadJob {
-  id: string;
-  name: string;
-  size: number;
-  progress: number;
-  loaded: number;
-  status: "uploading" | "completed" | "failed";
-  error?: string;
-}
-
-interface UploadFile {
-  file: File;
-  relativePath: string;
-}
+import {
+  collectDroppedEntries,
+  createUploadJobs,
+  getDroppedEntries,
+  isExternalFileDrag,
+  toUploadFiles,
+  toUploadFilesWithRelativePaths,
+  uploadFiles,
+  type UploadFile,
+  type UploadJob,
+  type UploadJobUpdate,
+} from "@/utils/uploads";
 
 export function useFileUploads(
   path: string,
@@ -74,93 +61,19 @@ export function useFileUploads(
     };
   }, []);
 
-  const uploadFilesInBackground = async (files: UploadFile[]) => {
+  const updateJob = (jobId: string, update: UploadJobUpdate) => {
+    setUploadJobs((current) =>
+      current.map((job) => (job.id === jobId ? { ...job, ...update } : job))
+    );
+  };
+
+  const startUpload = async (files: UploadFile[]) => {
     if (files.length === 0) return;
 
-    const jobs: UploadJob[] = files.map(({ file, relativePath }) => ({
-      id: `${Date.now()}-${Math.random().toString(36).slice(2)}-${relativePath}`,
-      name: relativePath,
-      size: file.size,
-      progress: 0,
-      loaded: 0,
-      status: "uploading",
-    }));
-    const verifiedDirectories = new Set<string>([path]);
+    const jobs = createUploadJobs(files);
+    setUploadJobs((current) => [...current, ...jobs]);
 
-    for (let index = 0; index < jobs.length; index += 1) {
-      const job = jobs[index];
-      const { file, relativePath } = files[index];
-      const segments = relativePath
-        .replace(/\\/g, "/")
-        .split("/")
-        .filter((segment) => segment && segment !== "." && segment !== "..");
-      if (segments.length === 0) {
-        setUploadJobs((current) =>
-          current.map((item) =>
-            item.id === job.id
-              ? { ...item, status: "failed", error: TEXT.error.uploadFile }
-              : item
-          )
-        );
-        continue;
-      }
-
-      const fileName = segments.pop()!;
-
-      try {
-        let parentPath = path;
-        for (const directoryName of segments) {
-          const nextPath = joinPath(parentPath, directoryName);
-          if (!verifiedDirectories.has(nextPath)) {
-            const current = await listFiles(parentPath);
-            const existing = current.entries.find(
-              (entry) => entry.name === directoryName
-            );
-            if (existing && !existing.is_dir) {
-              throw new Error(`${directoryName} is not a directory`);
-            }
-            if (!existing) await createDirectory(nextPath);
-            verifiedDirectories.add(nextPath);
-          }
-          parentPath = nextPath;
-        }
-
-        const targetPath = joinPath(parentPath, fileName);
-        await uploadFile(targetPath, file, (progress) => {
-          setUploadJobs((current) =>
-            current.map((item) =>
-              item.id === job.id
-                ? { ...item, progress: progress.percent, loaded: progress.loaded }
-                : item
-            )
-          );
-        });
-
-        setUploadJobs((current) =>
-          current.map((item) =>
-            item.id === job.id
-              ? { ...item, progress: 100, loaded: item.size, status: "completed" }
-              : item
-          )
-        );
-      } catch (err) {
-        setUploadJobs((current) =>
-          current.map((item) =>
-            item.id === job.id
-              ? {
-                  ...item,
-                  status: "failed",
-                  error:
-                    err instanceof Error
-                      ? err.message
-                      : TEXT.error.uploadFile,
-                }
-              : item
-          )
-        );
-      }
-    }
-
+    await uploadFiles(path, files, jobs, updateJob);
     setUploading(false);
     await reload();
   };
@@ -171,26 +84,20 @@ export function useFileUploads(
   };
 
   const handleFolderChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const files = Array.from(event.target.files ?? []).map((file) => ({
-      file,
-      relativePath:
-        (file as File & { webkitRelativePath?: string }).webkitRelativePath ||
-        file.name,
-    }));
+    const files = toUploadFilesWithRelativePaths(
+      Array.from(event.target.files ?? [])
+    );
     setFolderPickerOpen(false);
     event.target.value = "";
-    if (files.length > 0) void uploadFilesInBackground(files);
+    if (files.length > 0) void startUpload(files);
   };
 
   const handleUpload = () => {
     if (selectedFiles.length === 0) return;
-    const files = selectedFiles.map((file) => ({
-      file,
-      relativePath: file.name,
-    }));
+    const files = toUploadFiles(selectedFiles);
     setSelectedFiles([]);
     setUploading(false);
-    void uploadFilesInBackground(files);
+    void startUpload(files);
   };
 
   const handleCancelUpload = () => {
@@ -239,35 +146,21 @@ export function useFileUploads(
     event.preventDefault();
     setDragOverFiles(false);
     if (!isExternalFileDrag(event.dataTransfer)) return;
-    const items = Array.from(event.dataTransfer.items);
-    const entries = items
-      .map((item) => {
-        const directoryItem = item as DataTransferItem & {
-          webkitGetAsEntry?: () => FileSystemEntry | null;
-        };
-        return directoryItem.webkitGetAsEntry?.() ?? null;
-      })
-      .filter((entry): entry is FileSystemEntry => entry !== null);
 
+    const entries = getDroppedEntries(event.dataTransfer);
     if (entries.length > 0) {
       setPreparingDrop(true);
-      void collectDroppedEntries(entries).then((files) =>
-        files.length > 0
-          ? uploadFilesInBackground(files)
-          : Promise.resolve()
-      ).catch((err: unknown) => {
-        onError(err instanceof Error ? err.message : TEXT.error.uploadFile);
-      }).finally(() => {
-        setPreparingDrop(false);
-      });
+      void collectDroppedEntries(entries)
+        .then((files) => startUpload(files))
+        .catch((err: unknown) => {
+          onError(err instanceof Error ? err.message : TEXT.error.uploadFile);
+        })
+        .finally(() => setPreparingDrop(false));
       return;
     }
 
-    const files = Array.from(event.dataTransfer.files).map((file) => ({
-      file,
-      relativePath: file.name,
-    }));
-    if (files.length > 0) void uploadFilesInBackground(files);
+    const files = toUploadFiles(Array.from(event.dataTransfer.files));
+    if (files.length > 0) void startUpload(files);
   };
 
   return {
@@ -293,36 +186,4 @@ export function useFileUploads(
     handleFileDragOver,
     handleFileDrop,
   };
-}
-
-async function collectDroppedEntries(
-  entries: FileSystemEntry[],
-  parent = ""
-): Promise<UploadFile[]> {
-  const files: UploadFile[] = [];
-
-  for (const entry of entries) {
-    const relativePath = parent ? `${parent}/${entry.name}` : entry.name;
-    if (entry.isFile) {
-      const file = await new Promise<File>((resolve, reject) => {
-        (entry as FileSystemFileEntry).file(resolve, reject);
-      });
-      files.push({ file, relativePath });
-      continue;
-    }
-
-    if (!entry.isDirectory) continue;
-    const reader = (entry as FileSystemDirectoryEntry).createReader();
-    const children: FileSystemEntry[] = [];
-    while (true) {
-      const batch = await new Promise<FileSystemEntry[]>((resolve, reject) => {
-        reader.readEntries(resolve, reject);
-      });
-      if (batch.length === 0) break;
-      children.push(...batch);
-    }
-    files.push(...(await collectDroppedEntries(children, relativePath)));
-  }
-
-  return files;
 }

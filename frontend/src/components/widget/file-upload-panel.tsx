@@ -1,6 +1,6 @@
 "use client";
 
-import { UploadJob } from "@/hooks/use-file-uploads";
+import { UploadJob } from "@/utils/uploads";
 import { TEXT } from "@/config/texts";
 import { formatBytes } from "@/utils/media";
 import Button from "@/components/ui/button";
