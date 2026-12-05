@@ -28,6 +28,11 @@ interface PdfState {
   zoom: number;
 }
 
+interface PdfDocument {
+  numPages: number;
+  getPage: (pageNumber: number) => Promise<unknown>;
+}
+
 function resolvePage(
   current: PdfState,
   fileUrl: string,
@@ -75,6 +80,9 @@ export default function PdfViewer({ fileUrl, fileName }: PdfViewerProps) {
   const autoFitRef = useRef(true);
   const isFullscreenRef = useRef(false);
   const pageRatioRef = useRef(0);
+  const pdfRef = useRef<{ fileUrl: string; document: PdfDocument } | null>(
+    null
+  );
   const state = pdfState.fileUrl === fileUrl
     ? pdfState
     : { fileUrl, page: 1, pageCount: 0, zoom: 1 };
@@ -98,20 +106,31 @@ export default function PdfViewer({ fileUrl, fileName }: PdfViewerProps) {
   );
 
   const handleDocumentLoad = useCallback(
-    ({ numPages }: { numPages: number }) => {
+    (document: PdfDocument) => {
+      pdfRef.current = { fileUrl, document };
       setPdfState((current) =>
         current.fileUrl === fileUrl
-          ? { ...current, pageCount: numPages }
+          ? { ...current, pageCount: document.numPages }
           : {
               fileUrl,
               page: 1,
-              pageCount: numPages,
+              pageCount: document.numPages,
               zoom: 1,
             }
       );
     },
     [fileUrl]
   );
+
+  useEffect(() => {
+    const cached = pdfRef.current;
+    if (!cached || cached.fileUrl !== fileUrl || state.pageCount < 1) return;
+
+    for (const page of [state.page - 1, state.page + 1]) {
+      if (page < 1 || page > state.pageCount) continue;
+      void cached.document.getPage(page).catch(() => {});
+    }
+  }, [fileUrl, state.page, state.pageCount]);
 
   const changePage = useCallback(
     (delta: number) => {
