@@ -1,6 +1,7 @@
 "use client";
 
 import { ButtonHTMLAttributes } from "react";
+import Button from "@/components/ui/button";
 import { cn } from "@/utils/cn";
 
 export type IconButtonTone = "muted" | "success" | "danger";
@@ -10,9 +11,6 @@ interface IconButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   size?: "xs" | "sm";
   label?: string;
 }
-
-const BASE =
-  "inline-flex items-center justify-center rounded transition-colors disabled:cursor-not-allowed disabled:opacity-40 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40";
 
 const SIZES = {
   xs: "px-1.5 py-1 text-[10px]",
@@ -33,19 +31,20 @@ export default function IconButton({
   size = "sm",
   label,
   className,
-  type = "button",
-  children,
   ...props
 }: IconButtonProps) {
   return (
-    <button
-      type={type}
+    <Button
+      bare
       title={label}
       aria-label={label}
-      className={cn(BASE, SIZES[size], TONES[tone], className)}
+      className={cn(
+        "inline-flex items-center justify-center rounded",
+        SIZES[size],
+        TONES[tone],
+        className
+      )}
       {...props}
-    >
-      {children}
-    </button>
+    />
   );
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { ButtonHTMLAttributes } from "react";
+import { ButtonHTMLAttributes, forwardRef } from "react";
 import { cn } from "@/utils/cn";
 
 export type ButtonVariant =
@@ -31,10 +31,12 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   size?: ButtonSize;
   pill?: boolean;
   active?: boolean;
+  bare?: boolean;
 }
 
-const BASE =
-  "inline-flex items-center justify-center gap-2 font-medium transition-colors disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40";
+const INTERACTION =
+  "transition-colors disabled:cursor-not-allowed disabled:opacity-40 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40";
+const BASE = `inline-flex items-center justify-center gap-2 font-medium ${INTERACTION}`;
 
 const VARIANTS: Record<ButtonTheme, Record<ButtonVariant, string>> = {
   surface: {
@@ -86,27 +88,36 @@ const SIZES: Record<ButtonSize, string> = {
   fab: "h-12 w-12 text-lg",
 };
 
-export default function Button({
-  variant = "secondary",
-  theme = "surface",
-  size = "sm",
-  pill = false,
-  active = false,
-  className,
-  type = "button",
-  ...props
-}: ButtonProps) {
+export default forwardRef<HTMLButtonElement, ButtonProps>(function Button(
+  {
+    variant = "secondary",
+    theme = "surface",
+    size = "sm",
+    pill = false,
+    active = false,
+    bare = false,
+    className,
+    type = "button",
+    ...props
+  },
+  ref
+) {
   return (
     <button
+      ref={ref}
       type={type}
       className={cn(
-        BASE,
-        active ? ACTIVE[theme] : VARIANTS[theme][variant],
-        SIZES[size],
-        pill ? "rounded-full" : "rounded-lg",
+        bare
+          ? INTERACTION
+          : cn(
+              BASE,
+              active ? ACTIVE[theme] : VARIANTS[theme][variant],
+              SIZES[size],
+              pill ? "rounded-full" : "rounded-lg"
+            ),
         className
       )}
       {...props}
     />
   );
-}
+});

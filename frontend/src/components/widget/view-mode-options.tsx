@@ -1,6 +1,7 @@
 "use client";
 
 import { TEXT } from "@/config/texts";
+import Button from "@/components/ui/button";
 import ListItem from "@/components/ui/list-item";
 
 export type ViewMode = "list" | "grid";
@@ -23,10 +24,10 @@ export function ViewModeToggle({ value, onChange }: ViewModeOptionsProps) {
       aria-label={TEXT.viewOptions.layout}
     >
       {VIEW_MODES.map((mode) => (
-        <button
+        <Button
           key={mode.value}
-          type="button"
-          className={`flex h-8 w-8 items-center justify-center rounded text-base transition-colors ${
+          bare
+          className={`flex h-8 w-8 items-center justify-center rounded text-base ${
             value === mode.value
               ? "bg-surface-active text-foreground"
               : "text-muted hover:bg-surface-hover"
@@ -37,7 +38,7 @@ export function ViewModeToggle({ value, onChange }: ViewModeOptionsProps) {
           aria-pressed={value === mode.value}
         >
           {mode.icon}
-        </button>
+        </Button>
       ))}
     </div>
   );

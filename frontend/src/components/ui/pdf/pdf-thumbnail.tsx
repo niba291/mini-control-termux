@@ -11,6 +11,7 @@ import {
 import { Page } from "react-pdf";
 import { TEXT } from "@/config/texts";
 import { cn } from "@/utils/cn";
+import Button from "@/components/ui/button";
 
 const THUMBNAIL_WIDTH = 64;
 const VISIBILITY_MARGIN = "160px";
@@ -81,9 +82,9 @@ const PdfThumbnail = memo(function PdfThumbnail({
   }, [register]);
 
   return (
-    <button
+    <Button
+      bare
       ref={ref}
-      type="button"
       data-page={pageNumber}
       onClick={() => onSelect(pageNumber)}
       aria-label={`${TEXT.media.pdfPage} ${pageNumber}`}
@@ -109,7 +110,7 @@ const PdfThumbnail = memo(function PdfThumbnail({
         ) : null}
       </div>
       <span className="font-mono text-[10px]">{pageNumber}</span>
-    </button>
+    </Button>
   );
 });
 
