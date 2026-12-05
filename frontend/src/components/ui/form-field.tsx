@@ -2,18 +2,19 @@
 
 import { ReactNode } from "react";
 import { cn } from "@/utils/cn";
+import { Theme } from "@/components/ui/theme";
 
 interface FormFieldProps {
   label: string;
   children: ReactNode;
-  tone?: "app" | "terminal";
+  tone?: Theme;
   className?: string;
 }
 
 export default function FormField({
   label,
   children,
-  tone = "app",
+  tone = "surface",
   className,
 }: FormFieldProps) {
   return (

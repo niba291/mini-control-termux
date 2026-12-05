@@ -2,10 +2,11 @@
 
 import { ReactNode } from "react";
 import { cn } from "@/utils/cn";
+import { Theme } from "@/components/ui/theme";
 
 interface EmptyStateProps {
   children: ReactNode;
-  tone?: "surface" | "terminal";
+  tone?: Theme;
   size?: "sm" | "lg";
   className?: string;
 }

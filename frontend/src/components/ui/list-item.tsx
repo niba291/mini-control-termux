@@ -2,12 +2,12 @@
 
 import { ButtonHTMLAttributes, ReactNode } from "react";
 import { cn } from "@/utils/cn";
+import { Theme } from "@/components/ui/theme";
 
-export type ListItemTone = "surface" | "terminal";
 export type ListItemSize = "none" | "xs" | "sm" | "md" | "lg";
 
 interface ListItemProps extends ButtonHTMLAttributes<HTMLButtonElement> {
-  tone?: ListItemTone;
+  tone?: Theme;
   size?: ListItemSize;
   active?: boolean;
   activeVariant?: "primary" | "neutral";
