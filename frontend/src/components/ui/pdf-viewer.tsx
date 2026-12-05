@@ -297,6 +297,22 @@ export default function PdfViewer({ fileUrl, fileName }: PdfViewerProps) {
     return () => window.removeEventListener("keydown", handleEscape, true);
   }, [isMaximized, updateState]);
 
+  useEffect(() => {
+    if (!isMaximized) return;
+
+    const body = document.body;
+    const previousOverflow = body.style.overflow;
+    const previousOverscroll = body.style.overscrollBehavior;
+
+    body.style.overflow = "hidden";
+    body.style.overscrollBehavior = "none";
+
+    return () => {
+      body.style.overflow = previousOverflow;
+      body.style.overscrollBehavior = previousOverscroll;
+    };
+  }, [isMaximized]);
+
   const resetZoom = () => {
     if (expanded) {
       autoFitRef.current = true;
