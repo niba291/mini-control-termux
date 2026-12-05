@@ -3,7 +3,7 @@
 import dynamic from "next/dynamic";
 import { useRef } from "react";
 import { downloadFile, FileEntry } from "@/utils/api";
-import { getMediaType } from "@/utils/media";
+import { getFileIcon, getMediaType } from "@/utils/media";
 import { TEXT } from "@/config/texts";
 import { useImageZoom } from "@/hooks/use-image-zoom";
 import { useSwipeNavigation } from "@/hooks/use-swipe-navigation";
@@ -111,11 +111,7 @@ export default function MediaViewer({
     <ViewerPanel
       title={entry.name}
       path={entry.path}
-      icon={{
-          "video": "🎬",
-          "audio": "🎵",
-          "pdf": "📕",
-        }[type as string] || "🖼️"}
+      icon={getFileIcon(entry.name, false)}
       className="border-0 rounded-none bg-transparent shadow-none"
       headerClassName="bg-transparent"
       footerClassName="bg-transparent"

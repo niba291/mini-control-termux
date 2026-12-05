@@ -1,16 +1,19 @@
 "use client";
 
-import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-} from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Document, Page } from "react-pdf";
-import Button from "@/components/ui/button";
 import { TEXT } from "@/config/texts";
 import { cn } from "@/utils/cn";
 import { useSwipeNavigation } from "@/hooks/use-swipe-navigation";
+import PdfThumbnailList from "@/components/ui/pdf/pdf-thumbnail";
+import PdfToolbar from "@/components/ui/pdf/pdf-toolbar";
+import {
+  EXPANDED_PADDING,
+  MAX_PAGE_WIDTH,
+  MAX_ZOOM,
+  MIN_ZOOM,
+  VIEWER_PADDING,
+} from "@/components/ui/pdf/pdf-constants";
 import "@/utils/pdf";
 
 interface PdfViewerProps {
@@ -25,13 +28,6 @@ interface PdfState {
   zoom: number;
 }
 
-const MIN_ZOOM = 0.1;
-const MAX_ZOOM = 2.5;
-const MAX_PAGE_WIDTH = 1100;
-const VIEWER_PADDING = 32;
-const EXPANDED_PADDING = 16;
-const THUMBNAIL_WIDTH = 64;
-
 function resolvePage(
   current: PdfState,
   fileUrl: string,
@@ -42,74 +38,18 @@ function resolvePage(
       ? current
       : { fileUrl, page: 1, pageCount: 0, zoom: 1 };
 
-  if (base.pageCount < 1) return { ...base, fileUrl };
+  if (base.pageCount < 1) {
+    return base === current ? current : { ...base, fileUrl };
+  }
+
+  const page = Math.min(base.pageCount, Math.max(1, resolve(base.page)));
+  if (base === current && page === current.page) return current;
 
   return {
     ...base,
     fileUrl,
-    page: Math.min(base.pageCount, Math.max(1, resolve(base.page))),
+    page,
   };
-}
-
-interface PdfThumbnailProps {
-  pageNumber: number;
-  active: boolean;
-  onSelect: (page: number) => void;
-}
-
-function PdfThumbnail({ pageNumber, active, onSelect }: PdfThumbnailProps) {
-  const [visible, setVisible] = useState(false);
-  const ref = useRef<HTMLButtonElement>(null);
-
-  useEffect(() => {
-    const node = ref.current;
-    if (!node) return;
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) {
-          setVisible(true);
-          observer.disconnect();
-        }
-      },
-      { rootMargin: "160px" }
-    );
-
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, []);
-
-  return (
-    <button
-      ref={ref}
-      type="button"
-      data-page={pageNumber}
-      onClick={() => onSelect(pageNumber)}
-      aria-label={`${TEXT.media.pdfPage} ${pageNumber}`}
-      aria-current={active ? "page" : undefined}
-      className={cn(
-        "flex w-24 shrink-0 flex-col items-center gap-1 rounded border p-1 transition-colors md:w-full",
-        active
-          ? "border-white bg-white/15 text-white"
-          : "border-white/10 text-white/70 hover:border-white/40 hover:bg-white/5"
-      )}
-    >
-      <div className="flex h-24 w-full items-center justify-center overflow-hidden">
-        {visible ? (
-          <Page
-            pageNumber={pageNumber}
-            width={THUMBNAIL_WIDTH}
-            renderTextLayer={false}
-            renderAnnotationLayer={false}
-            loading={null}
-            suspense={false}
-            canvasBackground="#ffffff"
-          />
-        ) : null}
-      </div>
-      <span className="font-mono text-[10px]">{pageNumber}</span>
-    </button>
-  );
 }
 
 export default function PdfViewer({ fileUrl, fileName }: PdfViewerProps) {
@@ -120,13 +60,17 @@ export default function PdfViewer({ fileUrl, fileName }: PdfViewerProps) {
     zoom: 1,
   });
   const [containerSize, setContainerSize] = useState({ width: 0, height: 0 });
-  const [pageRatio, setPageRatio] = useState(0);
+  const [ratioState, setRatioState] = useState({
+    fileUrl: "",
+    page: 0,
+    ratio: 0,
+  });
+  const [ratioCache, setRatioCache] = useState<Record<string, number>>({});
   const [renderedPage, setRenderedPage] = useState({ fileUrl: "", page: 0 });
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [isMaximized, setIsMaximized] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
-  const thumbListRef = useRef<HTMLDivElement>(null);
   const expandedRef = useRef(false);
   const autoFitRef = useRef(true);
   const isFullscreenRef = useRef(false);
@@ -134,6 +78,11 @@ export default function PdfViewer({ fileUrl, fileName }: PdfViewerProps) {
   const state = pdfState.fileUrl === fileUrl
     ? pdfState
     : { fileUrl, page: 1, pageCount: 0, zoom: 1 };
+  const expanded = isFullscreen || isMaximized;
+  const cachedRatio = ratioCache[`${fileUrl}:${state.page}`];
+  const pageRatio =
+    cachedRatio ??
+    (ratioState.fileUrl === fileUrl ? ratioState.ratio : 0);
 
   const updateState = useCallback(
     (changes: Partial<Omit<PdfState, "fileUrl">>) => {
@@ -234,18 +183,34 @@ export default function PdfViewer({ fileUrl, fileName }: PdfViewerProps) {
       if (!page.originalWidth || !page.originalHeight) return;
 
       const ratio = page.originalHeight / page.originalWidth;
+      const ratioKey = `${fileUrl}:${page.pageNumber}`;
+      setRatioCache((current) =>
+        current[ratioKey] === ratio
+          ? current
+          : { ...current, [ratioKey]: ratio }
+      );
       pageRatioRef.current = ratio;
-      setPageRatio(ratio);
+      setRatioState((current) =>
+        current.fileUrl === fileUrl &&
+        current.page === page.pageNumber &&
+        current.ratio === ratio
+          ? current
+          : { fileUrl, page: page.pageNumber, ratio }
+      );
 
       if (!expandedRef.current) return;
       applyFit();
     },
-    [applyFit]
+    [applyFit, fileUrl]
   );
 
   const handlePageRender = useCallback(
     (page: { pageNumber: number }) => {
-      setRenderedPage({ fileUrl, page: page.pageNumber });
+      setRenderedPage((current) =>
+        current.fileUrl === fileUrl && current.page === page.pageNumber
+          ? current
+          : { fileUrl, page: page.pageNumber }
+      );
     },
     [fileUrl]
   );
@@ -261,7 +226,11 @@ export default function PdfViewer({ fileUrl, fileName }: PdfViewerProps) {
       const height = container.clientHeight;
       if (width < 1 || height < 1) return;
 
-      setContainerSize({ width, height });
+      setContainerSize((current) =>
+        current.width === width && current.height === height
+          ? current
+          : { width, height }
+      );
       if (!expandedRef.current) return;
       applyFit();
     });
@@ -374,34 +343,6 @@ export default function PdfViewer({ fileUrl, fileName }: PdfViewerProps) {
     void request().catch(maximize);
   }, [applyFit, isMaximized, updateState]);
 
-  useEffect(() => {
-    const list = thumbListRef.current;
-    const item = list?.querySelector<HTMLElement>(
-      `[data-page="${state.page}"]`
-    );
-    if (!list || !item) return;
-
-    const listRect = list.getBoundingClientRect();
-    const itemRect = item.getBoundingClientRect();
-
-    if (list.scrollHeight > list.clientHeight + 1) {
-      if (itemRect.top < listRect.top) {
-        list.scrollTop += itemRect.top - listRect.top;
-      } else if (itemRect.bottom > listRect.bottom) {
-        list.scrollTop += itemRect.bottom - listRect.bottom;
-      }
-    }
-
-    if (list.scrollWidth > list.clientWidth + 1) {
-      if (itemRect.left < listRect.left) {
-        list.scrollLeft += itemRect.left - listRect.left;
-      } else if (itemRect.right > listRect.right) {
-        list.scrollLeft += itemRect.right - listRect.right;
-      }
-    }
-  }, [state.page, state.pageCount]);
-
-  const expanded = isFullscreen || isMaximized;
   const padding = expanded ? EXPANDED_PADDING : VIEWER_PADDING;
   const measured = containerSize.width > 0 && containerSize.height > 0;
   const pageWidth = Math.max(
@@ -421,87 +362,18 @@ export default function PdfViewer({ fileUrl, fileName }: PdfViewerProps) {
           : "h-full w-full"
       )}
     >
-      <div className="flex shrink-0 flex-wrap items-center justify-center gap-2 border-b border-white/10 px-3 py-2 text-white">
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          className="text-white hover:bg-white/10 hover:text-white"
-          onClick={() => changePage(-1)}
-          disabled={state.page <= 1 || state.pageCount === 0}
-          aria-label={TEXT.media.pdfPreviousPage}
-          title={TEXT.media.pdfPreviousPage}
-        >
-          ‹
-        </Button>
-        <span className="min-w-24 text-center font-mono text-xs">
-          {TEXT.media.pdfPage} {state.page} {TEXT.media.pdfOf} {state.pageCount || "—"}
-        </span>
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          className="text-white hover:bg-white/10 hover:text-white"
-          onClick={() => changePage(1)}
-          disabled={state.pageCount === 0 || state.page >= state.pageCount}
-          aria-label={TEXT.media.pdfNextPage}
-          title={TEXT.media.pdfNextPage}
-        >
-          ›
-        </Button>
-        <span className="mx-1 h-5 border-l border-white/20" />
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          className="text-white hover:bg-white/10 hover:text-white"
-          onClick={() => changeZoom(state.zoom - 0.25)}
-          disabled={state.zoom <= MIN_ZOOM}
-          aria-label={TEXT.media.zoomOut}
-          title={TEXT.media.zoomOut}
-        >
-          −
-        </Button>
-        <span className="min-w-10 text-center font-mono text-xs">
-          {Math.round(state.zoom * 100)}%
-        </span>
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          className="text-white hover:bg-white/10 hover:text-white"
-          onClick={() => changeZoom(state.zoom + 0.25)}
-          disabled={state.zoom >= MAX_ZOOM}
-          aria-label={TEXT.media.zoomIn}
-          title={TEXT.media.zoomIn}
-        >
-          +
-        </Button>
-        <Button
-          variant="link"
-          size="xs"
-          className="text-white hover:text-white/80"
-          onClick={resetZoom}
-          disabled={!expanded && state.zoom === 1}
-        >
-          {TEXT.media.resetZoom}
-        </Button>
-        <span className="mx-1 h-5 border-l border-white/20" />
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          className="text-white hover:bg-white/10 hover:text-white"
-          onClick={toggleFullscreen}
-          aria-label={
-            expanded
-              ? TEXT.media.pdfExitFullscreen
-              : TEXT.media.pdfFullscreen
-          }
-          title={
-            expanded
-              ? TEXT.media.pdfExitFullscreen
-              : TEXT.media.pdfFullscreen
-          }
-        >
-          {expanded ? "⤡" : "⛶"}
-        </Button>
-      </div>
+      <PdfToolbar
+        page={state.page}
+        pageCount={state.pageCount}
+        zoom={state.zoom}
+        expanded={expanded}
+        onPrevious={() => changePage(-1)}
+        onNext={() => changePage(1)}
+        onZoomOut={() => changeZoom(state.zoom - 0.25)}
+        onZoomIn={() => changeZoom(state.zoom + 0.25)}
+        onResetZoom={resetZoom}
+        onToggleFullscreen={toggleFullscreen}
+      />
 
       <Document
         key={fileUrl}
@@ -574,23 +446,11 @@ export default function PdfViewer({ fileUrl, fileName }: PdfViewerProps) {
           )}
         </div>
 
-        <div
-          ref={thumbListRef}
-          aria-label={TEXT.media.pdfThumbnails}
-          role="group"
-          className="order-2 flex h-28 w-full shrink-0 flex-row gap-2 overflow-auto border-t border-white/10 bg-black/40 p-2 md:order-1 md:h-auto md:w-28 md:flex-col md:border-r md:border-t-0"
-        >
-          {Array.from({ length: state.pageCount }, (_, index) => index + 1).map(
-            (pageNumber) => (
-              <PdfThumbnail
-                key={pageNumber}
-                pageNumber={pageNumber}
-                active={pageNumber === state.page}
-                onSelect={goToPage}
-              />
-            )
-          )}
-        </div>
+        <PdfThumbnailList
+          pageCount={state.pageCount}
+          currentPage={state.page}
+          onSelect={goToPage}
+        />
       </Document>
     </div>
   );
