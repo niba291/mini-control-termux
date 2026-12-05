@@ -13,6 +13,7 @@ export default function MediaAudio({ src, audioRef }: MediaAudioProps) {
       ref={audioRef}
       controls
       preload="metadata"
+      autoPlay={true}
       src={src}
       className="w-full max-w-xl"
     />

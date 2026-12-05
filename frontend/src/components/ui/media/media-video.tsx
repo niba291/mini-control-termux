@@ -15,6 +15,7 @@ export default function MediaVideo({ src, videoRef }: MediaVideoProps) {
       controls
       preload="metadata"
       src={src}
+      autoPlay={true}
       className="max-w-full max-h-full text-primary-foreground"
     />
   );
