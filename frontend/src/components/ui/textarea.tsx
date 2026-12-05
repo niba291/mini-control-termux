@@ -2,6 +2,7 @@
 
 import { forwardRef, TextareaHTMLAttributes } from "react";
 import { cn } from "@/utils/cn";
+import { FIELD_BASE, FIELD_SURFACE, FIELD_TERMINAL } from "@/components/ui/field-styles";
 
 export type TextareaVariant = "default" | "editor" | "terminal";
 
@@ -9,16 +10,11 @@ interface TextareaProps extends TextareaHTMLAttributes<HTMLTextAreaElement> {
   variant?: TextareaVariant;
 }
 
-const BASE =
-  "outline-none disabled:cursor-not-allowed disabled:opacity-50 transition-colors";
-
 const VARIANTS: Record<TextareaVariant, string> = {
-  default:
-    "w-full rounded-lg border border-border-strong bg-field px-3 py-2.5 text-sm text-foreground placeholder-muted focus:ring-2 focus:ring-primary",
+  default: `w-full px-3 py-2.5 ${FIELD_SURFACE}`,
   editor:
     "w-full h-full resize-none bg-canvas p-4 font-mono text-sm text-foreground",
-  terminal:
-    "w-full resize-y rounded-md border border-terminal-border-strong bg-terminal-active px-2.5 py-2 font-mono text-xs text-terminal-text placeholder-terminal-muted focus:border-terminal-blue",
+  terminal: `w-full resize-y px-2.5 py-2 font-mono ${FIELD_TERMINAL}`,
 };
 
 const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(
@@ -26,7 +22,7 @@ const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(
     return (
       <textarea
         ref={ref}
-        className={cn(BASE, VARIANTS[variant], className)}
+        className={cn(FIELD_BASE, VARIANTS[variant], className)}
         {...props}
       />
     );
