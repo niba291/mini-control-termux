@@ -83,17 +83,18 @@ const PdfThumbnail = memo(function PdfThumbnail({
 
   return (
     <Button
-      bare
       ref={ref}
+      theme="terminal"
+      variant="ghost"
+      size="none"
+      active={active}
       data-page={pageNumber}
       onClick={() => onSelect(pageNumber)}
       aria-label={`${TEXT.media.pdfPage} ${pageNumber}`}
       aria-current={active ? "page" : undefined}
       className={cn(
-        "flex w-24 shrink-0 flex-col items-center gap-1 rounded border p-1 transition-colors md:w-full",
-        active
-          ? "border-white bg-white/15 text-white"
-          : "border-white/10 text-white/70 hover:border-white/40 hover:bg-white/5"
+        "flex w-24 shrink-0 flex-col items-center gap-1 rounded border p-1 md:w-full",
+        active ? "border-white" : "border-white/10 hover:border-white/40"
       )}
     >
       <div className="flex h-24 w-full items-center justify-center overflow-hidden">
@@ -109,7 +110,14 @@ const PdfThumbnail = memo(function PdfThumbnail({
           />
         ) : null}
       </div>
-      <span className="font-mono text-[10px]">{pageNumber}</span>
+      <span
+        className={cn(
+          "font-mono text-[10px]",
+          active ? "text-white" : "text-white/70"
+        )}
+      >
+        {pageNumber}
+      </span>
     </Button>
   );
 });

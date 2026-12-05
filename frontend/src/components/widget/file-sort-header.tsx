@@ -33,7 +33,8 @@ export default function FileSortHeader({
       <Button
         variant="ghost"
         size="none"
-        className="gap-1 text-[11px] font-semibold uppercase tracking-wide text-muted hover:bg-transparent hover:text-foreground"
+        active={isActive}
+        className="gap-1 px-1.5 py-1 text-[11px] font-semibold uppercase tracking-wide"
         onClick={() => onSort(field)}
         aria-label={`Ordenar por ${label}`}
       >

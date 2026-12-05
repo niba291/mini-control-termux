@@ -1,12 +1,16 @@
 "use client";
 
 import { TEXT } from "@/config/texts";
-import { Button, ListItem } from "@/components/ui/buttons";
+import {
+  ListItem,
+  SegmentedControl,
+  type SegmentedControlOption,
+} from "@/components/ui/buttons";
 
 export type ViewMode = "list" | "grid";
 export type ViewModeOptionsVariant = "toggle" | "list";
 
-const VIEW_MODES: { value: ViewMode; label: string; icon: string }[] = [
+const VIEW_MODES: SegmentedControlOption<ViewMode>[] = [
   { value: "list", label: TEXT.viewOptions.listView, icon: "☷" },
   { value: "grid", label: TEXT.viewOptions.gridView, icon: "▦" },
 ];
@@ -22,40 +26,21 @@ export default function ViewModeOptions({
   onChange,
   variant = "toggle",
 }: ViewModeOptionsProps) {
-  const isToggle = variant === "toggle";
+  if (variant === "toggle") {
+    return (
+      <SegmentedControl
+        value={value}
+        onChange={onChange}
+        options={VIEW_MODES}
+        ariaLabel={TEXT.viewOptions.layout}
+      />
+    );
+  }
 
   return (
-    <div
-      className={
-        isToggle
-          ? "flex items-center rounded-md border border-border-control p-0.5"
-          : "px-2 pb-1"
-      }
-      role={isToggle ? "group" : undefined}
-      aria-label={isToggle ? TEXT.viewOptions.layout : undefined}
-    >
+    <div className="px-2 pb-1">
       {VIEW_MODES.map((mode) => {
         const active = value === mode.value;
-
-        if (isToggle) {
-          return (
-            <Button
-              key={mode.value}
-              bare
-              className={`flex h-8 w-8 items-center justify-center rounded text-base ${
-                active
-                  ? "bg-surface-active text-foreground"
-                  : "text-muted hover:bg-surface-hover"
-              }`}
-              onClick={() => onChange(mode.value)}
-              aria-label={mode.label}
-              title={mode.label}
-              aria-pressed={active}
-            >
-              {mode.icon}
-            </Button>
-          );
-        }
 
         return (
           <ListItem
