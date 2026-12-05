@@ -3,10 +3,10 @@
 import { FormEvent } from "react";
 import { TEXT } from "@/config/texts";
 import { ParameterizingCommand } from "@/hooks/use-saved-commands";
-import Button from "@/components/ui/button";
-import Dialog from "@/components/ui/dialog";
-import FormField from "@/components/ui/form-field";
-import Input from "@/components/ui/input";
+import { Button } from "@/components/ui/buttons";
+import { Dialog } from "@/components/ui/overlays";
+import { FormField } from "@/components/ui/inputs";
+import { Input } from "@/components/ui/inputs";
 
 interface TerminalParametersDialogProps {
   parameterizing: ParameterizingCommand | null;

@@ -4,8 +4,8 @@ import { RefObject } from "react";
 import { TEXT } from "@/config/texts";
 import { Suggestion } from "@/utils/terminal-types";
 import { PROMPT } from "@/utils/terminal-format";
-import ListItem from "@/components/ui/list-item";
-import MenuPanel from "@/components/ui/menu-panel";
+import { ListItem } from "@/components/ui/buttons";
+import { MenuPanel } from "@/components/ui/overlays";
 
 interface TerminalInputProps {
   input: string;

@@ -1,6 +1,6 @@
 "use client";
 
-import Button from "@/components/ui/button";
+import { Button } from "@/components/ui/buttons";
 import { TEXT } from "@/config/texts";
 import { MAX_ZOOM, MIN_ZOOM } from "@/components/ui/pdf/pdf-constants";
 

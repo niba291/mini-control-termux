@@ -2,7 +2,7 @@
 
 import { FileEntry } from "@/utils/api";
 import { TEXT } from "@/config/texts";
-import Breadcrumb from "@/components/ui/breadcrumb";
+import { Breadcrumb } from "@/components/ui/files";
 
 interface FileListHeaderProps {
   breadcrumbs: { name: string; path: string }[];

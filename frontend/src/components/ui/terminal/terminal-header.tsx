@@ -2,8 +2,8 @@
 
 import { TEXT } from "@/config/texts";
 import { ServiceRecord } from "@/utils/terminal";
-import Button from "@/components/ui/button";
-import Dot from "@/components/ui/dot";
+import { Button } from "@/components/ui/buttons";
+import { Dot } from "@/components/ui/feedback";
 
 interface TerminalHeaderProps {
   displayCwd: string;

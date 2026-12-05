@@ -2,7 +2,7 @@
 
 import { downloadFile, FileEntry } from "@/utils/api";
 import { TEXT } from "@/config/texts";
-import ContextMenu, { MenuItem } from "@/components/ui/context-menu";
+import { ContextMenu, MenuItem } from "@/components/ui/overlays";
 import { ContextMenuState } from "@/hooks/use-context-menu";
 
 interface FileContextMenuProps {

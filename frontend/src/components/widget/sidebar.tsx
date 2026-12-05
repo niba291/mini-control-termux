@@ -2,7 +2,7 @@
 
 import { TEXT } from "@/config/texts";
 import { ENV } from "@/config/env";
-import ListItem from "@/components/ui/list-item";
+import { ListItem } from "@/components/ui/buttons";
 import SectionLabel from "@/components/ui/section-label";
 import { useSystemInfo } from "@/hooks/use-system-info";
 import { formatBytes } from "@/utils/media";

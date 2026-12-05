@@ -5,12 +5,12 @@ import { QUICK_COMMAND_GROUPS } from "@/utils/commands";
 import { SavedCommand } from "@/utils/saved-commands";
 import { ServiceRecord } from "@/utils/terminal";
 import { savedCommandText } from "@/utils/terminal-format";
-import Button from "@/components/ui/button";
-import EmptyState from "@/components/ui/empty-state";
-import IconButton from "@/components/ui/icon-button";
-import Input from "@/components/ui/input";
-import ListItem from "@/components/ui/list-item";
-import MenuPanel from "@/components/ui/menu-panel";
+import { Button } from "@/components/ui/buttons";
+import { EmptyState } from "@/components/ui/feedback";
+import { IconButton } from "@/components/ui/buttons";
+import { Input } from "@/components/ui/inputs";
+import { ListItem } from "@/components/ui/buttons";
+import { MenuPanel } from "@/components/ui/overlays";
 import SectionLabel from "@/components/ui/section-label";
 
 interface TerminalCommandPanelProps {

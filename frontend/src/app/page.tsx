@@ -5,10 +5,10 @@ import { FileEntry } from "@/utils/api";
 import { getMediaType } from "@/utils/media";
 import Sidebar from "@/components/widget/sidebar";
 import FileList from "@/components/widget/file-list";
-import FileEditor from "@/components/ui/file-editor";
-import MediaViewer from "@/components/ui/media-viewer";
-import Terminal from "@/components/ui/terminal";
-import Button from "@/components/ui/button";
+import { FileEditor } from "@/components/ui/files";
+import { MediaViewer } from "@/components/ui/media";
+import { Terminal } from "@/components/ui/terminal";
+import { Button } from "@/components/ui/buttons";
 import { ENV } from "@/config/env";
 
 export default function Home() {

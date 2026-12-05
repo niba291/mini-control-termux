@@ -4,11 +4,11 @@ import { useCallback, useEffect, useState } from "react";
 import { downloadFile, FileEntry, getFileContent, saveFileContent } from "@/utils/api";
 import { formatBytes, formatDate } from "@/utils/media";
 import { TEXT } from "@/config/texts";
-import Button from "@/components/ui/button";
-import Dialog from "@/components/ui/dialog";
-import ErrorState from "@/components/ui/error-state";
-import Textarea from "@/components/ui/textarea";
-import ViewerPanel from "@/components/ui/viewer-panel";
+import { Button } from "@/components/ui/buttons";
+import { Dialog } from "@/components/ui/overlays";
+import { ErrorState } from "@/components/ui/feedback";
+import { Textarea } from "@/components/ui/inputs";
+import { ViewerPanel } from "@/components/ui/overlays";
 
 interface FileEditorProps {
   entry: Pick<FileEntry, "name" | "path" | "size" | "modified">;

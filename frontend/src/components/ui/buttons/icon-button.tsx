@@ -1,7 +1,7 @@
 "use client";
 
 import { ButtonHTMLAttributes } from "react";
-import Button from "@/components/ui/button";
+import Button from "@/components/ui/buttons/button";
 import { cn } from "@/utils/cn";
 
 export type IconButtonTone = "muted" | "success" | "danger";

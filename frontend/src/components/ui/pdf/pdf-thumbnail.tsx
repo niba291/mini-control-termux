@@ -11,7 +11,7 @@ import {
 import { Page } from "react-pdf";
 import { TEXT } from "@/config/texts";
 import { cn } from "@/utils/cn";
-import Button from "@/components/ui/button";
+import { Button } from "@/components/ui/buttons";
 
 const THUMBNAIL_WIDTH = 64;
 const VISIBILITY_MARGIN = "160px";

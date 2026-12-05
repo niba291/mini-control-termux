@@ -3,7 +3,7 @@
 import { UploadJob } from "@/utils/uploads";
 import { TEXT } from "@/config/texts";
 import { formatBytes } from "@/utils/media";
-import Button from "@/components/ui/button";
+import { Button } from "@/components/ui/buttons";
 
 interface FileUploadPanelProps {
   dragOverFiles: boolean;

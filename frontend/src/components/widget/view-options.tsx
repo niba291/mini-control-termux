@@ -4,12 +4,12 @@ import { useEffect, useRef, useState } from "react";
 import { FileTypeFilter } from "@/utils/media";
 import { TEXT } from "@/config/texts";
 import { cn } from "@/utils/cn";
-import Button from "@/components/ui/button";
-import ListItem from "@/components/ui/list-item";
+import { Button } from "@/components/ui/buttons";
+import { ListItem } from "@/components/ui/buttons";
 import Switch from "@/components/ui/switch";
 import SectionLabel from "@/components/ui/section-label";
-import MenuPanel from "@/components/ui/menu-panel";
-import Dot from "@/components/ui/dot";
+import { MenuPanel } from "@/components/ui/overlays";
+import { Dot } from "@/components/ui/feedback";
 
 const FILTERS: { value: FileTypeFilter; label: string; icon: string }[] = [
   { value: "all", label: TEXT.viewOptions.filters.all, icon: "🗂️" },

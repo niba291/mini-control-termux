@@ -1,8 +1,8 @@
 "use client";
 
 import { TEXT } from "@/config/texts";
-import Button from "@/components/ui/button";
-import ListItem from "@/components/ui/list-item";
+import { Button } from "@/components/ui/buttons";
+import { ListItem } from "@/components/ui/buttons";
 
 export type ViewMode = "list" | "grid";
 

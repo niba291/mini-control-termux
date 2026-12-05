@@ -6,12 +6,12 @@ import { useTerminalHistory } from "@/hooks/use-terminal-history";
 import { useTerminalSession } from "@/hooks/use-terminal-session";
 import { useTerminalSuggestions } from "@/hooks/use-terminal-suggestions";
 import { useSavedCommands } from "@/hooks/use-saved-commands";
-import TerminalHeader from "@/components/ui/terminal-header";
-import TerminalCommandPanel from "@/components/ui/terminal-command-panel";
-import TerminalOutput from "@/components/ui/terminal-output";
-import TerminalInput from "@/components/ui/terminal-input";
-import TerminalSaveDialog from "@/components/ui/terminal-save-dialog";
-import TerminalParametersDialog from "@/components/ui/terminal-parameters-dialog";
+import TerminalHeader from "@/components/ui/terminal/terminal-header";
+import TerminalCommandPanel from "@/components/ui/terminal/terminal-command-panel";
+import TerminalOutput from "@/components/ui/terminal/terminal-output";
+import TerminalInput from "@/components/ui/terminal/terminal-input";
+import TerminalSaveDialog from "@/components/ui/terminal/terminal-save-dialog";
+import TerminalParametersDialog from "@/components/ui/terminal/terminal-parameters-dialog";
 
 interface TerminalProps {
   cwd?: string;

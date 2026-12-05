@@ -3,8 +3,8 @@
 import { useState } from "react";
 import { FileEntry } from "@/utils/api";
 import { formatBytes, formatDate } from "@/utils/media";
-import Button from "@/components/ui/button";
-import MediaThumbnail from "@/components/ui/media-thumbnail";
+import { Button } from "@/components/ui/buttons";
+import { MediaThumbnail } from "@/components/ui/media";
 import { cn } from "@/utils/cn";
 
 interface FileItemProps {

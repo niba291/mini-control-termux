@@ -4,7 +4,7 @@ import { RefObject } from "react";
 import { TEXT } from "@/config/texts";
 import { CommandEntry } from "@/utils/terminal-types";
 import { formatDuration, formatTime, PROMPT } from "@/utils/terminal-format";
-import Button from "@/components/ui/button";
+import { Button } from "@/components/ui/buttons";
 
 interface TerminalOutputProps {
   commands: CommandEntry[];

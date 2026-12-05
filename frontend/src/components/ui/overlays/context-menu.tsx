@@ -2,8 +2,8 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import ListItem from "@/components/ui/list-item";
-import MenuPanel from "@/components/ui/menu-panel";
+import { ListItem } from "@/components/ui/buttons";
+import MenuPanel from "@/components/ui/overlays/menu-panel";
 
 export interface MenuItem {
   label: string;

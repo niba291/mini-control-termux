@@ -2,11 +2,11 @@
 
 import { useEffect, useMemo, useRef } from "react";
 import { FileEntry } from "@/utils/api";
-import FileItem from "@/components/ui/file-item";
+import { FileItem } from "@/components/ui/files";
 import FileToolbar from "@/components/widget/file-toolbar";
-import EmptyState from "@/components/ui/empty-state";
-import ErrorState from "@/components/ui/error-state";
-import FileListSkeleton from "@/components/ui/file-list-skeleton";
+import { EmptyState } from "@/components/ui/feedback";
+import { ErrorState } from "@/components/ui/feedback";
+import { FileListSkeleton } from "@/components/ui/files";
 import { getMediaType } from "@/utils/media";
 import { TEXT } from "@/config/texts";
 import { buildBreadcrumbs } from "@/utils/paths";

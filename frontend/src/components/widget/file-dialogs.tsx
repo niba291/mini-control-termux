@@ -8,9 +8,9 @@ import {
 import { FileEntry } from "@/utils/api";
 import { TEXT } from "@/config/texts";
 import { formatBytes } from "@/utils/media";
-import Button from "@/components/ui/button";
-import Dialog from "@/components/ui/dialog";
-import Input from "@/components/ui/input";
+import { Button } from "@/components/ui/buttons";
+import { Dialog } from "@/components/ui/overlays";
+import { Input } from "@/components/ui/inputs";
 
 interface NewFolderDialogProps {
   open: boolean;

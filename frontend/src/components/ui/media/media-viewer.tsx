@@ -7,15 +7,15 @@ import { getFileIcon, getMediaType } from "@/utils/media";
 import { TEXT } from "@/config/texts";
 import { useImageZoom } from "@/hooks/use-image-zoom";
 import { useSwipeNavigation } from "@/hooks/use-swipe-navigation";
-import Button from "@/components/ui/button";
-import ViewerPanel from "@/components/ui/viewer-panel";
+import { Button } from "@/components/ui/buttons";
+import { ViewerPanel } from "@/components/ui/overlays";
 import MediaAudio from "@/components/ui/media/media-audio";
 import MediaImage from "@/components/ui/media/media-image";
 import MediaVideo from "@/components/ui/media/media-video";
 
 const VIDEO_CONTROLS_HEIGHT = 56;
 
-const PdfViewer = dynamic(() => import("@/components/ui/pdf-viewer"), {
+const PdfViewer = dynamic(() => import("@/components/ui/pdf/pdf-viewer"), {
   ssr: false,
   loading: () => (
     <div className="flex h-full items-center justify-center text-white">

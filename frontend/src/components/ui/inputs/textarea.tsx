@@ -2,7 +2,7 @@
 
 import { forwardRef, TextareaHTMLAttributes } from "react";
 import { cn } from "@/utils/cn";
-import { FIELD_BASE, FIELD_SURFACE, FIELD_TERMINAL } from "@/components/ui/field-styles";
+import { FIELD_BASE, FIELD_SURFACE, FIELD_TERMINAL } from "@/components/ui/inputs/field-styles";
 
 export type TextareaVariant = "default" | "editor" | "terminal";
 

@@ -4,7 +4,7 @@ import { useState } from "react";
 import { FileEntry } from "@/utils/api";
 import { TEXT } from "@/config/texts";
 import { cn } from "@/utils/cn";
-import Button from "@/components/ui/button";
+import { Button } from "@/components/ui/buttons";
 
 interface BreadcrumbItem {
   name: string;
