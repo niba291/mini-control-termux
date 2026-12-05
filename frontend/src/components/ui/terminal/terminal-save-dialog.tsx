@@ -49,7 +49,7 @@ export default function TerminalSaveDialog({
         <div className="space-y-3">
           <FormField label={TEXT.terminal.nameLabel} tone="terminal">
             <Input
-              variant="terminal"
+              theme="terminal"
               className="mt-1"
               autoFocus
               value={saving.name}
@@ -59,7 +59,7 @@ export default function TerminalSaveDialog({
           </FormField>
           <FormField label={TEXT.terminal.commandScriptLabel} tone="terminal">
             <Textarea
-              variant="terminal"
+              theme="terminal"
               className="mt-1"
               value={saving.command}
               onChange={(event) => onChange({ command: event.target.value })}
@@ -69,7 +69,7 @@ export default function TerminalSaveDialog({
           </FormField>
           <FormField label={TEXT.terminal.argumentsLabel} tone="terminal">
             <Input
-              variant="terminal"
+              theme="terminal"
               className="mt-1 font-mono"
               value={saving.arguments}
               onChange={(event) => onChange({ arguments: event.target.value })}
@@ -81,7 +81,7 @@ export default function TerminalSaveDialog({
           </p>
           <FormField label={TEXT.terminal.descriptionLabel} tone="terminal">
             <Input
-              variant="terminal"
+              theme="terminal"
               className="mt-1"
               value={saving.description}
               onChange={(event) =>

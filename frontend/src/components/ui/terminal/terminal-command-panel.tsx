@@ -101,7 +101,9 @@ export default function TerminalCommandPanel({
           {panelTab === "saved" && (
             <div className="flex items-center gap-2 px-3 pb-2">
               <Input
-                variant="terminalInline"
+                theme="terminal"
+                size="sm"
+                className="min-w-0 flex-1"
                 value={savedSearch}
                 onChange={(event) => onSavedSearchChange(event.target.value)}
                 placeholder={TEXT.files.searchSaved}

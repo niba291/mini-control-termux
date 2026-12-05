@@ -58,7 +58,7 @@ export default function TerminalParametersDialog({
             {parameterizing.variables.map((name, index) => (
               <FormField key={name} label={name} tone="terminal">
                 <Input
-                  variant="terminal"
+                  theme="terminal"
                   className="mt-1"
                   autoFocus={index === 0}
                   required
