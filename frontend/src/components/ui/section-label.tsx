@@ -2,9 +2,9 @@
 
 import { ElementType, ReactNode } from "react";
 import { cn } from "@/utils/cn";
-import { Theme } from "@/components/ui/theme";
+import { Tone } from "@/components/ui/tone";
 
-type SectionLabelTone = Theme | "subtle";
+type SectionLabelTone = Tone | "subtle";
 
 interface SectionLabelProps {
   children: ReactNode;

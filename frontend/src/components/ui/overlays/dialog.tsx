@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import { TEXT } from "@/config/texts";
 import { cn } from "@/utils/cn";
 import { Button } from "@/components/ui/buttons";
-import { Theme } from "@/components/ui/theme";
+import { Tone } from "@/components/ui/tone";
 
 interface DialogProps {
   open: boolean;
@@ -15,7 +15,7 @@ interface DialogProps {
   onClose?: () => void;
   onSubmit?: (event: FormEvent<HTMLFormElement>) => void;
   error?: string | null;
-  tone?: Theme;
+  tone?: Tone;
   titleId?: string;
   titleClassName?: string;
   panelClassName?: string;

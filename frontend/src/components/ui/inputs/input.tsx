@@ -2,7 +2,7 @@
 
 import { forwardRef, InputHTMLAttributes } from "react";
 import { cn } from "@/utils/cn";
-import { Theme } from "@/components/ui/theme";
+import { Tone } from "@/components/ui/tone";
 import {
   FIELD_BASE,
   FieldSize,
@@ -14,7 +14,7 @@ export type InputVariant = "default" | "search" | "file";
 interface InputProps
   extends Omit<InputHTMLAttributes<HTMLInputElement>, "size"> {
   variant?: InputVariant;
-  theme?: Theme;
+  theme?: Tone;
   size?: FieldSize;
 }
 

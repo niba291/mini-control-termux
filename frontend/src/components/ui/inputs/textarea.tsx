@@ -2,7 +2,7 @@
 
 import { forwardRef, TextareaHTMLAttributes } from "react";
 import { cn } from "@/utils/cn";
-import { Theme } from "@/components/ui/theme";
+import { Tone } from "@/components/ui/tone";
 import {
   FIELD_BASE,
   FieldSize,
@@ -13,7 +13,7 @@ export type TextareaVariant = "default" | "editor";
 
 interface TextareaProps extends TextareaHTMLAttributes<HTMLTextAreaElement> {
   variant?: TextareaVariant;
-  theme?: Theme;
+  theme?: Tone;
   size?: FieldSize;
 }
 

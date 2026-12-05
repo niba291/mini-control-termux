@@ -2,7 +2,7 @@
 
 import { ButtonHTMLAttributes, forwardRef } from "react";
 import { cn } from "@/utils/cn";
-import { Theme } from "@/components/ui/theme";
+import { Tone } from "@/components/ui/tone";
 
 export type ButtonVariant =
   | "primary"
@@ -26,7 +26,7 @@ export type ButtonSize =
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant;
-  theme?: Theme;
+  theme?: Tone;
   size?: ButtonSize;
   pill?: boolean;
   active?: boolean;
@@ -37,7 +37,7 @@ const INTERACTION =
   "transition-colors disabled:cursor-not-allowed disabled:opacity-40 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40";
 const BASE = `inline-flex items-center justify-center gap-2 font-medium ${INTERACTION}`;
 
-const VARIANTS: Record<Theme, Record<ButtonVariant, string>> = {
+const VARIANTS: Record<Tone, Record<ButtonVariant, string>> = {
   surface: {
     primary:
       "bg-primary-solid text-primary-foreground hover:bg-primary-solid-hover disabled:bg-control-off",
@@ -70,7 +70,7 @@ const VARIANTS: Record<Theme, Record<ButtonVariant, string>> = {
   },
 };
 
-const ACTIVE: Record<Theme, string> = {
+const ACTIVE: Record<Tone, string> = {
   surface: "border border-primary-border bg-primary-soft text-primary-strong",
   terminal: "bg-terminal-active text-terminal-blue",
 };

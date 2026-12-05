@@ -2,16 +2,16 @@
 
 import { forwardRef, HTMLAttributes } from "react";
 import { cn } from "@/utils/cn";
-import { Theme } from "@/components/ui/theme";
+import { Tone } from "@/components/ui/tone";
 
 export type MenuPanelElevation = "md" | "lg" | "xl";
 
 interface MenuPanelProps extends HTMLAttributes<HTMLDivElement> {
-  tone?: Theme;
+  tone?: Tone;
   elevation?: MenuPanelElevation;
 }
 
-const TONES: Record<Theme, string> = {
+const TONES: Record<Tone, string> = {
   surface: "rounded-xl border border-border bg-surface",
   terminal:
     "rounded-lg border border-terminal-border-strong bg-terminal-panel",

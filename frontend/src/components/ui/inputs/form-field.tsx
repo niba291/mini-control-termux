@@ -2,12 +2,12 @@
 
 import { ReactNode } from "react";
 import { cn } from "@/utils/cn";
-import { Theme } from "@/components/ui/theme";
+import { Tone } from "@/components/ui/tone";
 
 interface FormFieldProps {
   label: string;
   children: ReactNode;
-  tone?: Theme;
+  tone?: Tone;
   className?: string;
 }
 
