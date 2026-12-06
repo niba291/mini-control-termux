@@ -224,8 +224,8 @@ export default function FileList({
               }
             }}
           >
-            {viewMode === "list" ? (
-              <div className="grid grid-cols-[1fr_110px_190px_40px] gap-4 px-4 py-2.5 border-b border-border-subtle">
+            {viewMode === "list" && (
+              <div className="hidden md:grid md:grid-cols-[1fr_110px_190px_40px] gap-4 px-4 py-2.5 border-b border-border-subtle">
                 {SORT_FIELDS.map(({ field, label }) => (
                   <FileSortHeader
                     key={field}
@@ -238,23 +238,27 @@ export default function FileList({
                 ))}
                 <span></span>
               </div>
-            ) : (
-              <div className="flex flex-wrap items-center gap-1 border-b border-border-subtle px-4 py-2">
-                <span className="mr-1 text-[11px] text-muted">
-                  {TEXT.label.sortBy}
-                </span>
-                {SORT_FIELDS.map(({ field, label }) => (
-                  <FileSortHeader
-                    key={field}
-                    field={field}
-                    label={label}
-                    activeField={sort.field}
-                    direction={sort.direction}
-                    onSort={toggleSort}
-                  />
-                ))}
-              </div>
             )}
+
+            <div
+              className={`flex flex-wrap items-center gap-1 border-b border-border-subtle px-4 py-2 ${
+                viewMode === "list" ? "md:hidden" : ""
+              }`}
+            >
+              <span className="mr-1 text-[11px] text-muted">
+                {TEXT.label.sortBy}
+              </span>
+              {SORT_FIELDS.map(({ field, label }) => (
+                <FileSortHeader
+                  key={field}
+                  field={field}
+                  label={label}
+                  activeField={sort.field}
+                  direction={sort.direction}
+                  onSort={toggleSort}
+                />
+              ))}
+            </div>
 
             {loading && entries.length === 0 && (
               <FileListSkeleton

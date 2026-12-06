@@ -101,7 +101,7 @@ export default function FileItem({
       onDrop={handleDrop}
       className={cn(
         viewMode === "list"
-          ? "grid grid-cols-[1fr_110px_190px_40px] gap-4 px-4 py-2.5 items-center border-b border-border-subtle hover:bg-surface-hover cursor-pointer transition-colors group"
+          ? "grid grid-cols-[1fr_40px] md:grid-cols-[1fr_110px_190px_40px] gap-3 md:gap-4 px-4 py-2.5 items-center border-b border-border-subtle hover:bg-surface-hover cursor-pointer transition-colors group"
           : "relative flex min-w-0 flex-col gap-2 rounded-md border border-border-subtle p-2.5 hover:bg-surface-hover cursor-pointer transition-colors group",
         (isDragging || isCut) && "opacity-50",
         isDropTarget && "ring-2 ring-inset ring-primary bg-primary-soft"
@@ -121,18 +121,27 @@ export default function FileItem({
     >
       {viewMode === "list" ? (
         <>
-          <div className="flex items-center gap-3 min-w-0">
+          <div className="flex min-w-0 items-center gap-3">
             <MediaThumbnail entry={entry} />
-            <span className="truncate text-sm text-foreground">
-              {entry.name}
-            </span>
+            <div className="min-w-0 flex-1">
+              <span className="block truncate text-sm text-foreground">
+                {entry.name}
+              </span>
+              <span className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[11px] text-muted md:hidden">
+                <span className="shrink-0">
+                  {isDir ? "—" : formatBytes(entry.size)}
+                </span>
+                <span aria-hidden="true">·</span>
+                <span className="truncate">{formatDate(entry.modified)}</span>
+              </span>
+            </div>
           </div>
 
-          <span className="text-xs text-muted truncate">
+          <span className="hidden truncate text-xs text-muted md:block">
             {isDir ? "—" : formatBytes(entry.size)}
           </span>
 
-          <span className="text-xs text-muted truncate">
+          <span className="hidden truncate text-xs text-muted md:block">
             {formatDate(entry.modified)}
           </span>
         </>
