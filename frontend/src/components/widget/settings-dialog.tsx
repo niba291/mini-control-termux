@@ -1,8 +1,14 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { TEXT } from "@/config/texts";
 import { ThemeMode } from "@/config/settings";
 import { useSettings } from "@/hooks/use-settings";
+import {
+  SHORTCUTS,
+  ShortcutId,
+  comboFromEvent,
+} from "@/config/shortcuts";
 import { Button } from "@/components/ui/buttons";
 import Switch from "@/components/ui/switch";
 import SectionLabel from "@/components/ui/section-label";
@@ -37,19 +43,36 @@ const CONTROLS: { key: ControlKey; label: string; hint: string }[] = [
   },
 ];
 
-const SHORTCUTS: { keys: string[]; label: string }[] = [
-  { keys: ["←", "→"], label: TEXT.settings.shortcutMedia },
-  { keys: ["Esc"], label: TEXT.settings.shortcutClose },
-  { keys: ["↑", "↓"], label: TEXT.settings.shortcutHistory },
-  { keys: ["Tab"], label: TEXT.settings.shortcutComplete },
-  { keys: ["Ctrl", "L"], label: TEXT.settings.shortcutClear },
-  { keys: ["Ctrl", "C"], label: TEXT.settings.shortcutStop },
-  { keys: ["Ctrl", "S"], label: TEXT.settings.shortcutSave },
-];
-
 export default function SettingsDialog() {
-  const { settings, updateSetting, resetSettings, open, closeSettings } =
-    useSettings();
+  const {
+    settings,
+    updateSetting,
+    resetSettings,
+    open,
+    closeSettings,
+    shortcuts,
+    updateShortcut,
+  } = useSettings();
+  const [capturingId, setCapturingId] = useState<ShortcutId | null>(null);
+
+  useEffect(() => {
+    if (!capturingId) return;
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setCapturingId(null);
+        return;
+      }
+
+      const combo = comboFromEvent(event);
+      updateShortcut(capturingId, combo);
+      setCapturingId(null);
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [capturingId, updateShortcut]);
 
   return (
     <Dialog
@@ -58,6 +81,7 @@ export default function SettingsDialog() {
       titleId="settings-title"
       onClose={closeSettings}
       closeOnEscape
+      closeKey={shortcuts["close"] ?? "Escape"}
       panelClassName="max-w-lg"
       actions={
         <>
@@ -128,20 +152,21 @@ export default function SettingsDialog() {
           <div className="mt-2 space-y-1.5">
             {SHORTCUTS.map((shortcut) => (
               <div
-                key={shortcut.label}
-                className="flex items-center justify-between gap-3 text-xs"
+                key={shortcut.id}
+                className="flex items-center justify-between gap-3 rounded-lg px-1 py-2"
               >
-                <span className="text-muted-strong">{shortcut.label}</span>
-                <span className="flex shrink-0 items-center gap-1">
-                  {shortcut.keys.map((key) => (
-                    <kbd
-                      key={key}
-                      className="rounded border border-border bg-surface-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-strong"
-                    >
-                      {key}
-                    </kbd>
-                  ))}
-                </span>
+                <div className="min-w-0">
+                  <p className="text-sm text-foreground">{shortcut.label}</p>
+                </div>
+                <Button
+                  variant="secondary"
+                  size="xs"
+                  onClick={() => setCapturingId(shortcut.id)}
+                >
+                  {capturingId === shortcut.id
+                    ? "Pulsa una tecla…"
+                    : shortcuts[shortcut.id] ?? shortcut.defaultKey}
+                </Button>
               </div>
             ))}
           </div>

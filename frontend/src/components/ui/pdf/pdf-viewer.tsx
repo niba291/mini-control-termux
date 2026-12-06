@@ -59,7 +59,7 @@ function resolvePage(
 }
 
 export default function PdfViewer({ fileUrl, fileName }: PdfViewerProps) {
-  const { settings } = useSettings();
+  const { settings, shortcuts } = useSettings();
   const [pdfState, setPdfState] = useState<PdfState>({
     fileUrl,
     page: 1,
@@ -164,6 +164,8 @@ export default function PdfViewer({ fileUrl, fileName }: PdfViewerProps) {
     enabled: state.pageCount > 0,
     keyboardEnabled: settings.keyboardNavigation,
     touchEnabled: settings.swipeNavigation,
+    previousKey: shortcuts["media:previous"] ?? "ArrowLeft",
+    nextKey: shortcuts["media:next"] ?? "ArrowRight",
     onPrevious: () => changePage(-1),
     onNext: () => changePage(1),
     touchMoveTargetRef: containerRef,
@@ -308,7 +310,7 @@ export default function PdfViewer({ fileUrl, fileName }: PdfViewerProps) {
     if (!isMaximized) return;
 
     const handleEscape = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
+      if (event.key !== (shortcuts["close"] ?? "Escape")) return;
       event.preventDefault();
       event.stopPropagation();
       expandedRef.current = false;
@@ -318,7 +320,7 @@ export default function PdfViewer({ fileUrl, fileName }: PdfViewerProps) {
 
     window.addEventListener("keydown", handleEscape, true);
     return () => window.removeEventListener("keydown", handleEscape, true);
-  }, [isMaximized, updateState]);
+  }, [isMaximized, updateState, shortcuts]);
 
   useEffect(() => {
     if (!isMaximized) return;

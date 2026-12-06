@@ -7,6 +7,7 @@ import { useTerminalSession } from "@/hooks/use-terminal-session";
 import { useTerminalSuggestions } from "@/hooks/use-terminal-suggestions";
 import { useSavedCommands } from "@/hooks/use-saved-commands";
 import { useSettings } from "@/hooks/use-settings";
+import { matchesShortcut } from "@/config/shortcuts";
 import TerminalHeader from "@/components/ui/terminal/terminal-header";
 import TerminalCommandPanel from "@/components/ui/terminal/terminal-command-panel";
 import TerminalOutput from "@/components/ui/terminal/terminal-output";
@@ -29,7 +30,14 @@ export default function Terminal({ cwd }: TerminalProps) {
   const afterClearRef = useRef<() => void>(() => {});
 
   const history = useTerminalHistory();
-  const { settings } = useSettings();
+  const { settings, shortcuts } = useSettings();
+  const closeCombo = shortcuts["close"] ?? "Escape";
+  const historyUpCombo = shortcuts["terminal:historyUp"] ?? "ArrowUp";
+  const historyDownCombo = shortcuts["terminal:historyDown"] ?? "ArrowDown";
+  const saveCombo = shortcuts["terminal:save"] ?? "Ctrl+S";
+  const clearCombo = shortcuts["terminal:clear"] ?? "Ctrl+L";
+  const stopCombo = shortcuts["terminal:stop"] ?? "Ctrl+C";
+  const autocompleteCombo = shortcuts["terminal:autocomplete"] ?? "Tab";
 
   const session = useTerminalSession({
     cwd,
@@ -117,19 +125,19 @@ export default function Terminal({ cwd }: TerminalProps) {
 
   const handleKeyDown = async (event: React.KeyboardEvent<HTMLInputElement>) => {
     if (suggestionsVisible) {
-      if (event.key === "ArrowDown") {
+      if (event.key === historyDownCombo) {
         event.preventDefault();
         setSuggestIndex((index) => (index + 1) % suggestions.length);
         return;
       }
-      if (event.key === "ArrowUp") {
+      if (event.key === historyUpCombo) {
         event.preventDefault();
         setSuggestIndex(
           (index) => (index - 1 + suggestions.length) % suggestions.length
         );
         return;
       }
-      if (event.key === "Tab") {
+      if (event.key === autocompleteCombo) {
         event.preventDefault();
         acceptSuggestion(suggestions[suggestIndex] ?? suggestions[0]);
         return;
@@ -141,7 +149,7 @@ export default function Terminal({ cwd }: TerminalProps) {
       }
     }
 
-    if (event.key === "Escape" && commandsOpen) {
+    if (event.key === closeCombo && commandsOpen) {
       event.preventDefault();
       setCommandsOpen(false);
       return;
@@ -149,8 +157,7 @@ export default function Terminal({ cwd }: TerminalProps) {
 
     if (
       settings.terminalShortcuts &&
-      event.ctrlKey &&
-      event.key.toLowerCase() === "s"
+      matchesShortcut(event, saveCombo)
     ) {
       event.preventDefault();
       saved.openSaveDialog(input);
@@ -171,14 +178,14 @@ export default function Terminal({ cwd }: TerminalProps) {
       return;
     }
 
-    if (event.key === "ArrowUp") {
+    if (event.key === historyUpCombo) {
       event.preventDefault();
       const value = history.recall("up");
       if (value !== null) setInput(value);
       return;
     }
 
-    if (event.key === "ArrowDown") {
+    if (event.key === historyDownCombo) {
       event.preventDefault();
       const value = history.recall("down");
       if (value !== null) setInput(value);
@@ -187,8 +194,7 @@ export default function Terminal({ cwd }: TerminalProps) {
 
     if (
       settings.terminalShortcuts &&
-      event.ctrlKey &&
-      event.key.toLowerCase() === "l"
+      matchesShortcut(event, clearCombo)
     ) {
       event.preventDefault();
       session.clear();
@@ -197,8 +203,7 @@ export default function Terminal({ cwd }: TerminalProps) {
 
     if (
       settings.terminalShortcuts &&
-      event.ctrlKey &&
-      event.key.toLowerCase() === "c"
+      matchesShortcut(event, stopCombo)
     ) {
       if (session.activeService) {
         event.preventDefault();

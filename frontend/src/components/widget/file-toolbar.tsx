@@ -46,7 +46,7 @@ export default function FileToolbar({
 }: FileToolbarProps) {
   const [openMenu, setOpenMenu] = useState<OpenMenu>(null);
   const toolbarRef = useRef<HTMLDivElement>(null);
-  const { openSettings } = useSettings();
+  const { openSettings, shortcuts } = useSettings();
 
   useEffect(() => {
     if (!openMenu) return;
@@ -57,7 +57,7 @@ export default function FileToolbar({
       }
     };
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setOpenMenu(null);
+      if (event.key === (shortcuts["close"] ?? "Escape")) setOpenMenu(null);
     };
 
     document.addEventListener("pointerdown", handlePointerDown);
@@ -66,7 +66,7 @@ export default function FileToolbar({
       document.removeEventListener("pointerdown", handlePointerDown);
       document.removeEventListener("keydown", handleKeyDown);
     };
-  }, [openMenu]);
+  }, [openMenu, shortcuts]);
 
   const actions = [
     { label: TEXT.button.newFolder, icon: "📁", run: onNewFolder },

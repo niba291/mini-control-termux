@@ -96,11 +96,13 @@ export default function MediaViewer({
     return !!viewport && viewport.scrollWidth > viewport.clientWidth + 1;
   };
 
-  const { settings } = useSettings();
+  const { settings, shortcuts } = useSettings();
   const { handleTouchStart, handleTouchEnd } = useSwipeNavigation({
     enabled: canNavigate,
     keyboardEnabled: settings.keyboardNavigation,
     touchEnabled: settings.swipeNavigation,
+    previousKey: shortcuts["media:previous"] ?? "ArrowLeft",
+    nextKey: shortcuts["media:next"] ?? "ArrowRight",
     onPrevious: () => previousEntry && onNavigate(previousEntry),
     onNext: () => nextEntry && onNavigate(nextEntry),
     touchMoveTargetRef: mediaRootRef,

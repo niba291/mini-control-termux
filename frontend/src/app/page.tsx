@@ -10,12 +10,14 @@ import { MediaViewer } from "@/components/ui/media";
 import { Terminal } from "@/components/ui/terminal";
 import { Button } from "@/components/ui/buttons";
 import { ENV } from "@/config/env";
+import { useSettings } from "@/hooks/use-settings";
 
 export default function Home() {
   const [currentPath, setCurrentPath] = useState(ENV.initialPath);
   const [selectedFile, setSelectedFile] = useState<FileEntry | null>(null);
   const [mediaEntries, setMediaEntries] = useState<FileEntry[]>([]);
   const [terminalOpen, setTerminalOpen] = useState(ENV.terminalOpen);
+  const { shortcuts } = useSettings();
 
   const handleFileSelect = useCallback(
     (entry: FileEntry, entries: FileEntry[]) => {
@@ -59,15 +61,14 @@ export default function Home() {
     if (!selectedFile) return;
 
     const handleEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        closeViewer();
-      }
+      if (event.key !== (shortcuts["close"] ?? "Escape")) return;
+      event.preventDefault();
+      closeViewer();
     };
 
     window.addEventListener("keydown", handleEscape);
     return () => window.removeEventListener("keydown", handleEscape);
-  }, [selectedFile, closeViewer]);
+  }, [selectedFile, closeViewer, shortcuts]);
 
   return (
     <div className="flex h-screen overflow-hidden bg-canvas text-foreground">

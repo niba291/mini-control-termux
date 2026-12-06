@@ -9,6 +9,7 @@ import Switch from "@/components/ui/switch";
 import SectionLabel from "@/components/ui/section-label";
 import { MenuPanel } from "@/components/ui/overlays";
 import { Dot } from "@/components/ui/feedback";
+import { useSettings } from "@/hooks/use-settings";
 
 const FILTERS: { value: FileTypeFilter; label: string; icon: string }[] = [
   { value: "all", label: TEXT.viewOptions.filters.all, icon: "🗂️" },
@@ -108,6 +109,7 @@ export default function ViewOptions({
 }: ViewOptionsProps) {
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
+  const { shortcuts } = useSettings();
 
   useEffect(() => {
     if (!open) return;
@@ -121,7 +123,7 @@ export default function ViewOptions({
       }
     };
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setOpen(false);
+      if (event.key === (shortcuts["close"] ?? "Escape")) setOpen(false);
     };
 
     document.addEventListener("mousedown", handlePointerDown);
@@ -130,7 +132,7 @@ export default function ViewOptions({
       document.removeEventListener("mousedown", handlePointerDown);
       document.removeEventListener("keydown", handleKeyDown);
     };
-  }, [open]);
+  }, [open, shortcuts]);
 
   const active = showHidden || typeFilter !== "all";
 

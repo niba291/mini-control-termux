@@ -6,6 +6,7 @@ import {
   type RefObject,
   type TouchEvent as ReactTouchEvent,
 } from "react";
+import { matchesShortcut } from "@/config/shortcuts";
 
 const SWIPE_DISTANCE = 48;
 const SWIPE_MAX_DURATION = 700;
@@ -29,6 +30,8 @@ interface UseSwipeNavigationOptions {
   enabled?: boolean;
   keyboardEnabled?: boolean;
   touchEnabled?: boolean;
+  previousKey?: string;
+  nextKey?: string;
   onPrevious: () => void;
   onNext: () => void;
   touchMoveTargetRef?: RefObject<HTMLElement | null>;
@@ -43,6 +46,8 @@ export function useSwipeNavigation({
   enabled = true,
   keyboardEnabled = true,
   touchEnabled = true,
+  previousKey,
+  nextKey,
   onPrevious,
   onNext,
   touchMoveTargetRef,
@@ -62,6 +67,8 @@ export function useSwipeNavigation({
     canGoNext,
     keyboardIgnoreSelector,
     touchEnabled,
+    previousKey,
+    nextKey,
   });
 
   useEffect(() => {
@@ -74,6 +81,8 @@ export function useSwipeNavigation({
       canGoNext,
       keyboardIgnoreSelector,
       touchEnabled,
+      previousKey,
+      nextKey,
     };
   });
 
@@ -142,8 +151,11 @@ export function useSwipeNavigation({
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented) return;
-      if (event.altKey || event.ctrlKey || event.metaKey) return;
-      if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+      const previousCombo = optionsRef.current.previousKey ?? "ArrowLeft";
+      const nextCombo = optionsRef.current.nextKey ?? "ArrowRight";
+      const isPrevious = matchesShortcut(event, previousCombo);
+      const isNext = matchesShortcut(event, nextCombo);
+      if (!isPrevious && !isNext) return;
 
       const target = event.target as HTMLElement | null;
       const {
@@ -156,7 +168,7 @@ export function useSwipeNavigation({
 
       if (target?.closest(keyboardIgnoreSelector)) return;
 
-      if (event.key === "ArrowLeft") {
+      if (isPrevious) {
         if (!canGoPrevious) return;
         event.preventDefault();
         onPrevious();

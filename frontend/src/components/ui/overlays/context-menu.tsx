@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ListItem } from "@/components/ui/buttons";
 import MenuPanel from "@/components/ui/overlays/menu-panel";
+import { useSettings } from "@/hooks/use-settings";
 
 export interface MenuItem {
   label: string;
@@ -23,6 +24,7 @@ export default function ContextMenu({ x, y, items, onClose }: ContextMenuProps) 
   const ref = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState({ x, y });
   const [mounted, setMounted] = useState(false);
+  const { shortcuts } = useSettings();
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -45,7 +47,7 @@ export default function ContextMenu({ x, y, items, onClose }: ContextMenuProps) 
       }
     };
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
+      if (event.key === (shortcuts["close"] ?? "Escape")) onClose();
     };
     const handleScroll = () => onClose();
 
@@ -59,7 +61,7 @@ export default function ContextMenu({ x, y, items, onClose }: ContextMenuProps) 
       window.removeEventListener("scroll", handleScroll, true);
       window.removeEventListener("resize", handleScroll);
     };
-  }, [onClose]);
+  }, [onClose, shortcuts]);
 
   if (!mounted) return null;
 

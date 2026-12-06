@@ -17,6 +17,14 @@ import {
   SETTINGS_STORAGE_KEY,
   Settings,
 } from "@/config/settings";
+import {
+  DEFAULT_SHORTCUTS,
+  SHORTCUTS,
+  ShortcutId,
+  ShortcutOverrides,
+  readStoredShortcuts,
+  writeStoredShortcuts,
+} from "@/config/shortcuts";
 
 interface SettingsContextValue {
   settings: Settings;
@@ -25,6 +33,8 @@ interface SettingsContextValue {
   open: boolean;
   openSettings: () => void;
   closeSettings: () => void;
+  shortcuts: Record<ShortcutId, string>;
+  updateShortcut: (id: ShortcutId, combo: string) => void;
 }
 
 const SettingsContext = createContext<SettingsContextValue | null>(null);
@@ -35,6 +45,14 @@ const useIsomorphicLayoutEffect =
 export function SettingsProvider({ children }: { children: ReactNode }) {
   const [settings, setSettings] = useState<Settings>(readStoredSettings);
   const [open, setOpen] = useState(false);
+  const [shortcuts, setShortcuts] = useState<Record<ShortcutId, string>>(() => {
+    const overrides = readStoredShortcuts();
+    const resolved: Record<ShortcutId, string> = {} as Record<ShortcutId, string>;
+    for (const shortcut of SHORTCUTS) {
+      resolved[shortcut.id] = resolveShortcutValue(shortcut.id, overrides);
+    }
+    return resolved;
+  });
 
   useIsomorphicLayoutEffect(() => {
     const root = document.documentElement;
@@ -61,16 +79,32 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     }
   }, [settings]);
 
+  useEffect(() => {
+    const overrides: ShortcutOverrides = {};
+    for (const shortcut of SHORTCUTS) {
+      overrides[shortcut.id] = shortcuts[shortcut.id];
+    }
+    writeStoredShortcuts(overrides);
+  }, [shortcuts]);
+
   const updateSetting = useCallback(
-    <K extends keyof Settings,>(key: K, value: Settings[K]) => {
+    <K extends keyof Settings>(key: K, value: Settings[K]) => {
       setSettings((current) => ({ ...current, [key]: value }));
     },
     []
   );
 
-  const resetSettings = useCallback(() => setSettings(DEFAULT_SETTINGS), []);
+  const resetSettings = useCallback(() => {
+    setSettings(DEFAULT_SETTINGS);
+    setShortcuts(DEFAULT_SHORTCUTS);
+  }, []);
+
   const openSettings = useCallback(() => setOpen(true), []);
   const closeSettings = useCallback(() => setOpen(false), []);
+
+  const updateShortcut = useCallback((id: ShortcutId, combo: string) => {
+    setShortcuts((current) => ({ ...current, [id]: combo }));
+  }, []);
 
   const value = useMemo(
     () => ({
@@ -80,8 +114,10 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
       open,
       openSettings,
       closeSettings,
+      shortcuts,
+      updateShortcut,
     }),
-    [settings, updateSetting, resetSettings, open, openSettings, closeSettings]
+    [settings, updateSetting, resetSettings, open, openSettings, closeSettings, shortcuts, updateShortcut]
   );
 
   return (
@@ -89,6 +125,16 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
       {children}
     </SettingsContext.Provider>
   );
+}
+
+function resolveShortcutValue(
+  id: ShortcutId,
+  overrides: ShortcutOverrides
+): string {
+  const shortcut = SHORTCUTS.find((item) => item.id === id);
+  const value = overrides[id];
+  if (value) return value;
+  return shortcut ? shortcut.defaultKey : "Escape";
 }
 
 export function useSettings() {

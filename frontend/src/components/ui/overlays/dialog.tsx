@@ -22,6 +22,7 @@ interface DialogProps {
   overlayClassName?: string;
   actionsClassName?: string;
   closeOnEscape?: boolean;
+  closeKey?: string;
 }
 
 export default function Dialog({
@@ -39,6 +40,7 @@ export default function Dialog({
   overlayClassName,
   actionsClassName,
   closeOnEscape = false,
+  closeKey = "Escape",
 }: DialogProps) {
   if (!open || typeof document === "undefined") return null;
 
@@ -88,7 +90,7 @@ export default function Dialog({
   );
 
   const handleKeyDown = (event: React.KeyboardEvent) => {
-    if (closeOnEscape && event.key === "Escape" && onClose) {
+    if (closeOnEscape && event.key === closeKey && onClose) {
       event.preventDefault();
       event.stopPropagation();
       onClose();
