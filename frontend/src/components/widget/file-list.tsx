@@ -18,7 +18,7 @@ import { useFileActions } from "@/hooks/use-file-actions";
 import { useFileMove } from "@/hooks/use-file-move";
 import { useContextMenu } from "@/hooks/use-context-menu";
 import { useInfiniteScroll } from "@/hooks/use-infinite-scroll";
-import { useFileSort } from "@/hooks/use-file-sort";
+import { useFileSort, type FileSortField } from "@/hooks/use-file-sort";
 import FileSortHeader from "@/components/widget/file-sort-header";
 import FileListHeader from "@/components/widget/file-list-header";
 import FileClipboardBanner from "@/components/widget/file-clipboard-banner";
@@ -36,6 +36,12 @@ interface FileListProps {
   onNavigate: (path: string) => void;
   onFileSelect: (entry: FileEntry, mediaEntries: FileEntry[]) => void;
 }
+
+const SORT_FIELDS: { field: FileSortField; label: string }[] = [
+  { field: "name", label: TEXT.label.name },
+  { field: "size", label: TEXT.label.size },
+  { field: "date", label: TEXT.label.modified },
+];
 
 export default function FileList({
   path,
@@ -218,30 +224,35 @@ export default function FileList({
               }
             }}
           >
-            {viewMode === "list" && (
+            {viewMode === "list" ? (
               <div className="grid grid-cols-[1fr_110px_190px_40px] gap-4 px-4 py-2.5 border-b border-border-subtle">
-                <FileSortHeader
-                  field="name"
-                  label={TEXT.label.name}
-                  activeField={sort.field}
-                  direction={sort.direction}
-                  onSort={toggleSort}
-                />
-                <FileSortHeader
-                  field="size"
-                  label={TEXT.label.size}
-                  activeField={sort.field}
-                  direction={sort.direction}
-                  onSort={toggleSort}
-                />
-                <FileSortHeader
-                  field="date"
-                  label={TEXT.label.modified}
-                  activeField={sort.field}
-                  direction={sort.direction}
-                  onSort={toggleSort}
-                />
+                {SORT_FIELDS.map(({ field, label }) => (
+                  <FileSortHeader
+                    key={field}
+                    field={field}
+                    label={label}
+                    activeField={sort.field}
+                    direction={sort.direction}
+                    onSort={toggleSort}
+                  />
+                ))}
                 <span></span>
+              </div>
+            ) : (
+              <div className="flex flex-wrap items-center gap-1 border-b border-border-subtle px-4 py-2">
+                <span className="mr-1 text-[11px] text-muted">
+                  {TEXT.label.sortBy}
+                </span>
+                {SORT_FIELDS.map(({ field, label }) => (
+                  <FileSortHeader
+                    key={field}
+                    field={field}
+                    label={label}
+                    activeField={sort.field}
+                    direction={sort.direction}
+                    onSort={toggleSort}
+                  />
+                ))}
               </div>
             )}
 

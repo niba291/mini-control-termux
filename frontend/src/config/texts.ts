@@ -52,6 +52,7 @@ export const TEXT = {
     name: "Nombre",
     size: "Tamaño",
     modified: "Modificado",
+    sortBy: "Ordenar por",
   },
   modal: {
     newFolder: "Nueva carpeta",
