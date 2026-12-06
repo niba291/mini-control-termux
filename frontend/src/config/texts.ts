@@ -111,10 +111,7 @@ export const TEXT = {
   },
   settings: {
     title: "Ajustes",
-    back: "Volver",
-    description: "Personaliza la apariencia y los controles de la aplicación.",
     appearance: "Apariencia",
-    theme: "Tema",
     themeHint: "Elige cómo se ve la interfaz.",
     themes: {
       system: "Sistema",
@@ -138,7 +135,6 @@ export const TEXT = {
     shortcutStop: "Detener comando",
     shortcutSave: "Guardar comando",
     reset: "Restablecer ajustes",
-    autosave: "Los cambios se guardan automáticamente en este dispositivo.",
   },
   files: {
     search: "Buscar en Mi unidad",

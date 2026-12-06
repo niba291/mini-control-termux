@@ -1,11 +1,11 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { TEXT } from "@/config/texts";
 import { ENV } from "@/config/env";
 import { ListItem } from "@/components/ui/buttons";
 import SectionLabel from "@/components/ui/section-label";
 import { useSystemInfo } from "@/hooks/use-system-info";
+import { useSettings } from "@/hooks/use-settings";
 import { formatBytes } from "@/utils/media";
 
 interface SidebarProps {
@@ -23,11 +23,7 @@ export default function Sidebar({
 }: SidebarProps) {
   const atRoot = currentPath === ENV.initialPath;
   const { info, error } = useSystemInfo();
-  const router = useRouter();
-
-  const openSettings = () => {
-    router.push(`/settings?from=${encodeURIComponent(currentPath)}`);
-  };
+  const { open: settingsOpen, openSettings } = useSettings();
   const memoryUsage = info?.memory
     ? Math.min(
         100,
@@ -79,6 +75,8 @@ export default function Sidebar({
         <ListItem
           size="lg"
           pill
+          active={settingsOpen}
+          activeVariant="neutral"
           leading={<span className="text-base leading-none">⚙️</span>}
           onClick={openSettings}
         >

@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
 import { FileTypeFilter } from "@/utils/media";
 import { TEXT } from "@/config/texts";
 import { Button, ListItem } from "@/components/ui/buttons";
@@ -14,11 +13,11 @@ import ViewOptions, {
 import ViewModeOptions, {
   type ViewMode,
 } from "@/components/widget/view-mode-options";
+import { useSettings } from "@/hooks/use-settings";
 
 type OpenMenu = "new" | "mobile" | null;
 
 interface FileToolbarProps {
-  currentPath: string;
   search: string;
   onSearchChange: (value: string) => void;
   viewMode: ViewMode;
@@ -33,7 +32,6 @@ interface FileToolbarProps {
 }
 
 export default function FileToolbar({
-  currentPath,
   search,
   onSearchChange,
   viewMode,
@@ -48,12 +46,7 @@ export default function FileToolbar({
 }: FileToolbarProps) {
   const [openMenu, setOpenMenu] = useState<OpenMenu>(null);
   const toolbarRef = useRef<HTMLDivElement>(null);
-  const router = useRouter();
-
-  const openSettings = () => {
-    setOpenMenu(null);
-    router.push(`/settings?from=${encodeURIComponent(currentPath)}`);
-  };
+  const { openSettings } = useSettings();
 
   useEffect(() => {
     if (!openMenu) return;
@@ -248,7 +241,10 @@ export default function FileToolbar({
                     leading={
                       <span className="text-base leading-none">⚙️</span>
                     }
-                    onClick={openSettings}
+                    onClick={() => {
+                      setOpenMenu(null);
+                      openSettings();
+                    }}
                   >
                     {TEXT.settings.title}
                   </ListItem>

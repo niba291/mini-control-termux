@@ -6,6 +6,7 @@ import { ENV } from "@/config/env";
 import { buildThemeScript } from "@/config/settings";
 import { SettingsProvider } from "@/hooks/use-settings";
 import ServiceWorkerRegistration from "@/components/widget/service-worker-registration";
+import SettingsDialog from "@/components/widget/settings-dialog";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -52,6 +53,7 @@ export default function RootLayout({
         <SettingsProvider>
           <ServiceWorkerRegistration />
           {children}
+          <SettingsDialog />
         </SettingsProvider>
       </body>
     </html>
