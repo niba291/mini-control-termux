@@ -153,12 +153,16 @@ export default function FileItem({
         </>
       )}
 
-      <div className={cn("flex justify-center", viewMode === "grid" && "absolute right-2 top-2")}>
+      <div
+        className={cn(
+          "z-10 flex justify-center",
+          viewMode === "grid" && "absolute right-2 top-2"
+        )}
+      >
         <Button
           onClick={handleMenuButton}
           variant="ghost"
           size="icon-sm"
-          className="opacity-0 group-hover:opacity-100 focus:opacity-100"
           aria-label="Más acciones"
         >
           <span className="text-sm leading-none">⋮</span>
