@@ -29,6 +29,10 @@ impl AppState {
         &self.config.root
     }
 
+    pub fn config(&self) -> &Config {
+        &self.config
+    }
+
     pub fn visible_path(&self, path: &Path) -> PathBuf {
         self.config.visible_path(path)
     }

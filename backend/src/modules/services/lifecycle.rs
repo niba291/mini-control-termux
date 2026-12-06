@@ -1,5 +1,5 @@
 use std::{
-    path::{Path, PathBuf},
+    path::PathBuf,
     process::Stdio,
     sync::Arc,
     time::{SystemTime, UNIX_EPOCH},
@@ -7,9 +7,12 @@ use std::{
 
 use tokio::{fs, process::Command, sync::Mutex};
 
-use crate::core::{
-    error::AppError,
-    services::{LogBuffer, LogStream, ServiceRecord, ServiceStatus},
+use crate::{
+    config::Config,
+    core::{
+        error::AppError,
+        services::{LogBuffer, LogStream, ServiceRecord, ServiceStatus},
+    },
 };
 
 use super::{ServiceMap, logs::capture};
@@ -22,7 +25,7 @@ pub(super) async fn list(services: &ServiceMap) -> Vec<ServiceRecord> {
 
 pub(super) async fn start(
     services: &ServiceMap,
-    root: &Path,
+    config: &Config,
     name: &str,
     command: &str,
     cwd: Option<&str>,
@@ -41,7 +44,7 @@ pub(super) async fn start(
         ));
     }
 
-    let cwd = resolve_cwd(root, cwd).await?;
+    let cwd = resolve_cwd(config, cwd).await?;
     let mut registry = services.lock().await;
 
     if let Some(existing) = registry.get(name) {
@@ -74,7 +77,7 @@ pub(super) async fn start(
     let record = ServiceRecord {
         name: name.to_string(),
         command: command_line.to_string(),
-        cwd: cwd.to_string_lossy().into_owned(),
+        cwd: config.visible_path(&cwd).to_string_lossy().into_owned(),
         pid: Some(pid),
         started_at: SystemTime::now()
             .duration_since(UNIX_EPOCH)
@@ -185,47 +188,42 @@ pub(super) async fn delete(services: &ServiceMap, name: &str) -> Result<(), AppE
     Ok(())
 }
 
-async fn resolve_cwd(root: &Path, cwd: Option<&str>) -> Result<PathBuf, AppError> {
+async fn resolve_cwd(config: &Config, cwd: Option<&str>) -> Result<PathBuf, AppError> {
     let Some(cwd) = cwd.filter(|cwd| !cwd.is_empty()) else {
-        return Ok(root.to_path_buf());
+        return Ok(config.root.clone());
     };
 
-    let requested = Path::new(cwd);
-    let requested = if requested.is_absolute() {
-        requested.to_path_buf()
-    } else {
-        root.join(requested)
-    };
+    let requested = config.resolve_visible_path(cwd)?;
 
-    let cwd = fs::canonicalize(&requested).await.map_err(|err| match err.kind() {
-        std::io::ErrorKind::NotFound => {
-            AppError::NotFound(format!("cwd not found: {}", requested.display()))
-        }
-        std::io::ErrorKind::PermissionDenied => {
-            AppError::Forbidden(format!("permission denied: {}", requested.display()))
-        }
-        _ => AppError::Internal(format!("{}: {err}", requested.display())),
-    })?;
+    let resolved = fs::canonicalize(&requested)
+        .await
+        .map_err(|err| match err.kind() {
+            std::io::ErrorKind::NotFound => {
+                AppError::NotFound(format!("cwd not found: {cwd}"))
+            }
+            std::io::ErrorKind::PermissionDenied => {
+                AppError::Forbidden(format!("permission denied: {cwd}"))
+            }
+            _ => AppError::Internal(format!("{cwd}: {err}")),
+        })?;
 
-    if !cwd.starts_with(root) {
+    if !resolved.starts_with(&config.root) {
         return Err(AppError::Forbidden(format!(
-            "cwd outside the allowed root: {}",
-            requested.display()
+            "cwd outside the allowed root: {cwd}"
         )));
     }
 
-    let metadata = fs::metadata(&cwd)
+    let metadata = fs::metadata(&resolved)
         .await
-        .map_err(|err| AppError::Internal(format!("{}: {err}", cwd.display())))?;
+        .map_err(|err| AppError::Internal(format!("{cwd}: {err}")))?;
 
     if !metadata.is_dir() {
         return Err(AppError::BadRequest(format!(
-            "cwd is not a directory: {}",
-            cwd.display()
+            "cwd is not a directory: {cwd}"
         )));
     }
 
-    Ok(cwd)
+    Ok(resolved)
 }
 
 pub(super) fn valid_name(name: &str) -> bool {

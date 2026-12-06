@@ -45,7 +45,7 @@ async fn start_service(
 
     let record = lifecycle::start(
         state.services(),
-        state.root(),
+        state.config(),
         &request.name,
         &request.command,
         request.cwd.as_deref(),
