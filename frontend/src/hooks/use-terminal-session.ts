@@ -3,17 +3,18 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { listFiles } from "@/utils/api";
-import { ENV } from "@/config/env";
 import { TEXT } from "@/config/texts";
 import {
-  getServiceLogs,
-  listServices,
   LogLine,
   makeServiceName,
   ServiceRecord,
   startService,
   stopService,
 } from "@/utils/terminal";
+import {
+  createTerminalLogStream,
+  TerminalLogStream,
+} from "@/utils/terminal-stream";
 import { resolveDir } from "@/utils/terminal-path";
 import { CommandEntry } from "@/utils/terminal-types";
 
@@ -35,9 +36,7 @@ export function useTerminalSession({
   const [error, setError] = useState<string | null>(null);
   const [sessionCwd, setSessionCwd] = useState<string | undefined>(cwd);
 
-  const eventSourceRef = useRef<EventSource | null>(null);
-  const currentSeqRef = useRef(-1);
-  const streamTokenRef = useRef(0);
+  const streamRef = useRef<TerminalLogStream | null>(null);
 
   const displayCwd = sessionCwd
     ? sessionCwd.startsWith("/")
@@ -50,11 +49,8 @@ export function useTerminalSession({
   }, [cwd]);
 
   const closeStream = useCallback(() => {
-    streamTokenRef.current += 1;
-    if (eventSourceRef.current) {
-      eventSourceRef.current.close();
-      eventSourceRef.current = null;
-    }
+    streamRef.current?.close();
+    streamRef.current = null;
   }, []);
 
   useEffect(() => {
@@ -68,31 +64,17 @@ export function useTerminalSession({
         const bySeq = new Map(entry.logs.map((line) => [line.seq, line]));
         for (const line of lines) bySeq.set(line.seq, line);
         const merged = [...bySeq.values()].sort((a, b) => a.seq - b.seq);
-        const last = merged[merged.length - 1];
-        if (last) {
-          currentSeqRef.current = Math.max(currentSeqRef.current, last.seq);
-        }
         return { ...entry, logs: merged };
       })
     );
   };
 
-  const finalizeService = async (serviceName: string) => {
-    let status: ServiceRecord["status"] | null = null;
-    try {
-      const services = await listServices();
-      status = services.find((item) => item.name === serviceName)?.status ?? null;
-    } catch {
-      status = null;
-    }
-
-    try {
-      const lines = await getServiceLogs(
-        serviceName,
-        ENV.terminalFinalLogLines
-      );
-      mergeLogs(serviceName, lines);
-    } catch {}
+  const finalizeService = (
+    serviceName: string,
+    status: ServiceRecord["status"] | null,
+    lines: LogLine[]
+  ) => {
+    mergeLogs(serviceName, lines);
 
     setCommands((prev) =>
       prev.map((entry) => {
@@ -121,76 +103,27 @@ export function useTerminalSession({
     );
   };
 
-  const handleStreamEnd = async (
-    serviceName: string,
-    token: number,
-    attempt: number
-  ) => {
-    if (token !== streamTokenRef.current) return;
-
-    let status: ServiceRecord["status"] | null = null;
-    try {
-      const services = await listServices();
-      status = services.find((item) => item.name === serviceName)?.status ?? null;
-    } catch {
-      status = null;
-    }
-
-    if (token !== streamTokenRef.current) return;
-
-    if (status?.state === "running" && attempt < ENV.terminalMaxReconnects) {
-      window.setTimeout(() => {
-        if (token !== streamTokenRef.current) return;
-        connectStream(serviceName, token, attempt + 1);
-      }, ENV.terminalReconnectDelay * Math.pow(2, attempt));
-      return;
-    }
-
-    await finalizeService(serviceName);
-  };
-
-  function connectStream(
-    serviceName: string,
-    token: number,
-    attempt: number
-  ) {
-    const url = `/api/services/${encodeURIComponent(
-      serviceName
-    )}/logs/stream`;
-
-    const es = new EventSource(url);
-    eventSourceRef.current = es;
-
-    es.addEventListener("log", (event) => {
-      if (token !== streamTokenRef.current) return;
-      try {
-        const data = JSON.parse((event as MessageEvent).data) as LogLine;
-        if (data.seq <= currentSeqRef.current) return;
-        currentSeqRef.current = data.seq;
+  const startStream = (serviceName: string) => {
+    const stream = createTerminalLogStream({
+      serviceName,
+      onLog: (line) => {
         setCommands((prev) =>
           prev.map((entry) =>
             entry.serviceName === serviceName
-              ? { ...entry, logs: [...entry.logs, data] }
+              ? { ...entry, logs: [...entry.logs, line] }
               : entry
           )
         );
-      } catch {
-        return;
-      }
+      },
+      onEnd: ({ status, logs }) => finalizeService(serviceName, status, logs),
     });
-
-    es.onerror = () => {
-      es.close();
-      if (eventSourceRef.current === es) eventSourceRef.current = null;
-      if (token !== streamTokenRef.current) return;
-      void handleStreamEnd(serviceName, token, attempt);
-    };
-  }
+    streamRef.current = stream;
+    stream.start();
+  };
 
   const runCommand = async (command: string) => {
     setError(null);
     closeStream();
-    currentSeqRef.current = -1;
 
     const entryId = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 
@@ -306,8 +239,7 @@ export function useTerminalSession({
       return;
     }
 
-    const token = ++streamTokenRef.current;
-    connectStream(serviceName, token, 0);
+    startStream(serviceName);
   };
 
   const stop = async () => {
