@@ -193,7 +193,7 @@ export const TEXT = {
     stopError: "Error al detener el comando",
     runningStatus: "en ejecución",
     readyStatus: "listo",
-    quickTitle: "Rápidos",
+    savedTitle: "Guardados",
     clear: "Limpiar",
     stop: "Detener",
     goToEnd: "Ir al final",

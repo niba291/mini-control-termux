@@ -20,8 +20,7 @@ interface TerminalProps {
 export default function Terminal({ cwd }: TerminalProps) {
   const [input, setInput] = useState("");
   const [atBottom, setAtBottom] = useState(true);
-  const [quickOpen, setQuickOpen] = useState(false);
-  const [panelTab, setPanelTab] = useState<"quick" | "saved">("quick");
+  const [commandsOpen, setCommandsOpen] = useState(false);
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -41,16 +40,13 @@ export default function Terminal({ cwd }: TerminalProps) {
     runCommand: session.runCommand,
     fillInput: (value) => {
       setInput(value);
-      setQuickOpen(false);
+      setCommandsOpen(false);
       setShowSuggestions(false);
       history.resetHistoryIndex();
       inputRef.current?.focus();
     },
     reportError: session.reportError,
-    onSaved: () => {
-      setPanelTab("saved");
-      setQuickOpen(true);
-    },
+    onSaved: () => setCommandsOpen(true),
   });
 
   const {
@@ -76,7 +72,7 @@ export default function Terminal({ cwd }: TerminalProps) {
     afterStartRef.current = (command) => {
       history.pushHistory(command);
       setInput("");
-      setQuickOpen(false);
+      setCommandsOpen(false);
       setShowSuggestions(false);
       history.resetHistoryIndex();
     };
@@ -143,9 +139,9 @@ export default function Terminal({ cwd }: TerminalProps) {
       }
     }
 
-    if (event.key === "Escape" && quickOpen) {
+    if (event.key === "Escape" && commandsOpen) {
       event.preventDefault();
-      setQuickOpen(false);
+      setCommandsOpen(false);
       return;
     }
 
@@ -197,13 +193,6 @@ export default function Terminal({ cwd }: TerminalProps) {
     }
   };
 
-  const handlePickCommand = (command: string) => {
-    setInput(command);
-    setQuickOpen(false);
-    setShowSuggestions(false);
-    inputRef.current?.focus();
-  };
-
   return (
     <div
       className="relative flex flex-col h-full min-h-0 bg-terminal-bg overflow-hidden"
@@ -225,18 +214,16 @@ export default function Terminal({ cwd }: TerminalProps) {
         displayCwd={session.displayCwd}
         activeService={session.activeService}
         error={session.error}
-        quickOpen={quickOpen}
+        commandsOpen={commandsOpen}
         canClear={session.commands.length > 0}
-        onToggleQuick={() => setQuickOpen((value) => !value)}
+        onToggleCommands={() => setCommandsOpen((value) => !value)}
         onClear={session.clear}
         onStop={session.stop}
       />
 
       <TerminalCommandPanel
-        open={quickOpen}
-        onClose={() => setQuickOpen(false)}
-        panelTab={panelTab}
-        onTabChange={setPanelTab}
+        open={commandsOpen}
+        onClose={() => setCommandsOpen(false)}
         savedSearch={saved.savedSearch}
         onSavedSearchChange={saved.setSavedSearch}
         savedCommands={saved.savedCommands}
@@ -244,7 +231,6 @@ export default function Terminal({ cwd }: TerminalProps) {
         deleteId={saved.deleteId}
         activeService={session.activeService}
         onSaveCurrent={() => saved.openSaveDialog(input)}
-        onPickCommand={handlePickCommand}
         onRunSaved={saved.handleRunSaved}
         onUseSaved={saved.handleUseSaved}
         onEditSaved={(item) => saved.openSaveDialog(item.command, item)}

@@ -9,9 +9,9 @@ interface TerminalHeaderProps {
   displayCwd: string;
   activeService: ServiceRecord | null;
   error: string | null;
-  quickOpen: boolean;
+  commandsOpen: boolean;
   canClear: boolean;
-  onToggleQuick: () => void;
+  onToggleCommands: () => void;
   onClear: () => void;
   onStop: () => void;
 }
@@ -20,9 +20,9 @@ export default function TerminalHeader({
   displayCwd,
   activeService,
   error,
-  quickOpen,
+  commandsOpen,
   canClear,
-  onToggleQuick,
+  onToggleCommands,
   onClear,
   onStop,
 }: TerminalHeaderProps) {
@@ -53,15 +53,15 @@ export default function TerminalHeader({
           </span>
         )}
         <Button
-          onClick={onToggleQuick}
+          onClick={onToggleCommands}
           disabled={!!activeService}
           theme="terminal"
           variant="ghost"
-          active={quickOpen}
+          active={commandsOpen}
           size="xs"
           className="text-xs"
         >
-          ⚡ comandos
+          ★ {TEXT.terminal.savedTitle}
         </Button>
         <Button
           onClick={onClear}

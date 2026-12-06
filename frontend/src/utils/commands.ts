@@ -4,17 +4,6 @@ export interface CommandInfo {
   icon: string;
 }
 
-export interface QuickCommand {
-  command: string;
-  label: string;
-  icon: string;
-}
-
-export interface QuickCommandGroup {
-  title: string;
-  commands: QuickCommand[];
-}
-
 export const PATH_COMMANDS = new Set([
   "cd",
   "ls",
@@ -119,84 +108,4 @@ export const COMMAND_CATALOG: CommandInfo[] = [
   { name: "termux-open", description: "Abrir con una app", icon: "📱" },
   { name: "sudo", description: "Ejecutar como root", icon: "🛡️" },
   { name: "exit", description: "Cerrar la sesión", icon: "🚪" },
-];
-
-export const QUICK_COMMAND_GROUPS: QuickCommandGroup[] = [
-  {
-    title: "Archivos",
-    commands: [
-      { command: "ls -la", label: "Listar todo", icon: "📁" },
-      { command: "pwd", label: "Ruta actual", icon: "📍" },
-      { command: "du -sh .", label: "Tamaño de la carpeta", icon: "📦" },
-      {
-        command: "find . -maxdepth 2 -type f",
-        label: "Buscar archivos",
-        icon: "🔍",
-      },
-      { command: "df -h", label: "Espacio en disco", icon: "💾" },
-    ],
-  },
-  {
-    title: "Sistema",
-    commands: [
-      { command: "uname -a", label: "Sistema operativo", icon: "🖥️" },
-      { command: "whoami", label: "Usuario actual", icon: "👤" },
-      { command: "date", label: "Fecha y hora", icon: "📅" },
-      { command: "uptime", label: "Tiempo encendido", icon: "⏱️" },
-      { command: "ps -A", label: "Procesos activos", icon: "⚙️" },
-      { command: "free -h", label: "Memoria", icon: "🧠" },
-    ],
-  },
-  {
-    title: "Red",
-    commands: [
-      { command: "ip addr", label: "Interfaces de red", icon: "📡" },
-      {
-        command: "ping -c 4 8.8.8.8",
-        label: "Probar conexión",
-        icon: "🌐",
-      },
-      {
-        command: "curl -I https://example.com",
-        label: "Probar HTTP",
-        icon: "🌐",
-      },
-      {
-        command: "termux-wifi-connectioninfo",
-        label: "WiFi actual",
-        icon: "📶",
-      },
-    ],
-  },
-  {
-    title: "Termux",
-    commands: [
-      {
-        command: "termux-battery-status",
-        label: "Estado de batería",
-        icon: "🔋",
-      },
-      { command: "termux-info", label: "Info de Termux", icon: "📱" },
-      { command: "pkg update", label: "Actualizar paquetes", icon: "📦" },
-      {
-        command: "pkg list-installed",
-        label: "Paquetes instalados",
-        icon: "📋",
-      },
-    ],
-  },
-  {
-    title: "Desarrollo",
-    commands: [
-      { command: "git status", label: "Estado de Git", icon: "🌿" },
-      {
-        command: "git log --oneline -10",
-        label: "Últimos commits",
-        icon: "🌿",
-      },
-      { command: "node --version", label: "Versión de Node", icon: "🟢" },
-      { command: "python --version", label: "Versión de Python", icon: "🐍" },
-      { command: "cargo build", label: "Compilar Rust", icon: "🦀" },
-    ],
-  },
 ];
