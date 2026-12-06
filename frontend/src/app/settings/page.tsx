@@ -9,8 +9,9 @@ export default function SettingsPage() {
   const router = useRouter();
 
   const goBack = () => {
-    if (window.history.length > 1) {
-      router.back();
+    const from = new URLSearchParams(window.location.search).get("from");
+    if (from && from.startsWith("/")) {
+      router.push(`/?path=${encodeURIComponent(from)}`);
       return;
     }
     router.push("/");
