@@ -218,7 +218,7 @@ export default function MediaViewer({
             <Button
               variant="ghost"
               size="icon"
-              className="absolute left-3 top-1/2 -translate-y-1/2 bg-black/50 text-white hover:bg-black/70 hover:text-white disabled:opacity-30"
+              className="absolute left-3 top-1/2 -translate-y-1/2 text-white hover:bg-transparent disabled:opacity-30"
               onClick={() => previousEntry && onNavigate(previousEntry)}
               disabled={!previousEntry}
               aria-label={TEXT.media.previous}
@@ -229,7 +229,7 @@ export default function MediaViewer({
             <Button
               variant="ghost"
               size="icon"
-              className="absolute right-3 top-1/2 -translate-y-1/2 bg-black/50 text-white hover:bg-black/70 hover:text-white disabled:opacity-30"
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-white hover:bg-transparent disabled:opacity-30"
               onClick={() => nextEntry && onNavigate(nextEntry)}
               disabled={!nextEntry}
               aria-label={TEXT.media.next}
