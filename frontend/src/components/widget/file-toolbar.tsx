@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { FileTypeFilter } from "@/utils/media";
 import { TEXT } from "@/config/texts";
 import { Button, ListItem } from "@/components/ui/buttons";
@@ -17,6 +18,7 @@ import ViewModeOptions, {
 type OpenMenu = "new" | "mobile" | null;
 
 interface FileToolbarProps {
+  currentPath: string;
   search: string;
   onSearchChange: (value: string) => void;
   viewMode: ViewMode;
@@ -31,6 +33,7 @@ interface FileToolbarProps {
 }
 
 export default function FileToolbar({
+  currentPath,
   search,
   onSearchChange,
   viewMode,
@@ -45,6 +48,12 @@ export default function FileToolbar({
 }: FileToolbarProps) {
   const [openMenu, setOpenMenu] = useState<OpenMenu>(null);
   const toolbarRef = useRef<HTMLDivElement>(null);
+  const router = useRouter();
+
+  const openSettings = () => {
+    setOpenMenu(null);
+    router.push(`/settings?from=${encodeURIComponent(currentPath)}`);
+  };
 
   useEffect(() => {
     if (!openMenu) return;
@@ -229,6 +238,20 @@ export default function FileToolbar({
                       {action.label}
                     </ListItem>
                   ))}
+                </div>
+
+                <div className="my-1 border-t border-border-subtle" />
+
+                <div className="px-2 pb-1">
+                  <ListItem
+                    size="sm"
+                    leading={
+                      <span className="text-base leading-none">⚙️</span>
+                    }
+                    onClick={openSettings}
+                  >
+                    {TEXT.settings.title}
+                  </ListItem>
                 </div>
               </div>
             </div>

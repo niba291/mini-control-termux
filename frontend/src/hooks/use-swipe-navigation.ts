@@ -27,6 +27,8 @@ interface SwipeStart {
 
 interface UseSwipeNavigationOptions {
   enabled?: boolean;
+  keyboardEnabled?: boolean;
+  touchEnabled?: boolean;
   onPrevious: () => void;
   onNext: () => void;
   touchMoveTargetRef?: RefObject<HTMLElement | null>;
@@ -39,6 +41,8 @@ interface UseSwipeNavigationOptions {
 
 export function useSwipeNavigation({
   enabled = true,
+  keyboardEnabled = true,
+  touchEnabled = true,
   onPrevious,
   onNext,
   touchMoveTargetRef,
@@ -57,6 +61,7 @@ export function useSwipeNavigation({
     canGoPrevious,
     canGoNext,
     keyboardIgnoreSelector,
+    touchEnabled,
   });
 
   useEffect(() => {
@@ -68,11 +73,12 @@ export function useSwipeNavigation({
       canGoPrevious,
       canGoNext,
       keyboardIgnoreSelector,
+      touchEnabled,
     };
   });
 
   const handleTouchStart = (event: ReactTouchEvent<HTMLElement>) => {
-    if (event.touches.length !== 1) {
+    if (!optionsRef.current.touchEnabled || event.touches.length !== 1) {
       startRef.current = null;
       return;
     }
@@ -108,7 +114,7 @@ export function useSwipeNavigation({
 
   useEffect(() => {
     const target = touchMoveTargetRef?.current;
-    if (!enabled || !target) return;
+    if (!enabled || !touchEnabled || !target) return;
 
     const handleTouchMove = (event: TouchEvent) => {
       const start = startRef.current;
@@ -129,10 +135,10 @@ export function useSwipeNavigation({
 
     target.addEventListener("touchmove", handleTouchMove, { passive: false });
     return () => target.removeEventListener("touchmove", handleTouchMove);
-  }, [enabled, touchMoveTargetRef]);
+  }, [enabled, touchEnabled, touchMoveTargetRef]);
 
   useEffect(() => {
-    if (!enabled) return;
+    if (!enabled || !keyboardEnabled) return;
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented) return;
@@ -164,7 +170,7 @@ export function useSwipeNavigation({
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [enabled]);
+  }, [enabled, keyboardEnabled]);
 
   return { handleTouchStart, handleTouchEnd };
 }

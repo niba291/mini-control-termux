@@ -6,6 +6,7 @@ import { useTerminalHistory } from "@/hooks/use-terminal-history";
 import { useTerminalSession } from "@/hooks/use-terminal-session";
 import { useTerminalSuggestions } from "@/hooks/use-terminal-suggestions";
 import { useSavedCommands } from "@/hooks/use-saved-commands";
+import { useSettings } from "@/hooks/use-settings";
 import TerminalHeader from "@/components/ui/terminal/terminal-header";
 import TerminalCommandPanel from "@/components/ui/terminal/terminal-command-panel";
 import TerminalOutput from "@/components/ui/terminal/terminal-output";
@@ -28,6 +29,7 @@ export default function Terminal({ cwd }: TerminalProps) {
   const afterClearRef = useRef<() => void>(() => {});
 
   const history = useTerminalHistory();
+  const { settings } = useSettings();
 
   const session = useTerminalSession({
     cwd,
@@ -145,7 +147,11 @@ export default function Terminal({ cwd }: TerminalProps) {
       return;
     }
 
-    if (event.ctrlKey && event.key.toLowerCase() === "s") {
+    if (
+      settings.terminalShortcuts &&
+      event.ctrlKey &&
+      event.key.toLowerCase() === "s"
+    ) {
       event.preventDefault();
       saved.openSaveDialog(input);
       return;
@@ -179,13 +185,21 @@ export default function Terminal({ cwd }: TerminalProps) {
       return;
     }
 
-    if (event.ctrlKey && event.key.toLowerCase() === "l") {
+    if (
+      settings.terminalShortcuts &&
+      event.ctrlKey &&
+      event.key.toLowerCase() === "l"
+    ) {
       event.preventDefault();
       session.clear();
       return;
     }
 
-    if (event.ctrlKey && event.key.toLowerCase() === "c") {
+    if (
+      settings.terminalShortcuts &&
+      event.ctrlKey &&
+      event.key.toLowerCase() === "c"
+    ) {
       if (session.activeService) {
         event.preventDefault();
         await session.stop();

@@ -3,6 +3,8 @@ import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { TEXT } from "@/config/texts";
 import { ENV } from "@/config/env";
+import { buildThemeScript } from "@/config/settings";
+import { SettingsProvider } from "@/hooks/use-settings";
 import ServiceWorkerRegistration from "@/components/widget/service-worker-registration";
 
 const geistSans = Geist({
@@ -38,11 +40,19 @@ export default function RootLayout({
   return (
     <html
       lang={ENV.locale}
+      suppressHydrationWarning
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
+      <head>
+        <script
+          dangerouslySetInnerHTML={{ __html: buildThemeScript() }}
+        />
+      </head>
       <body className="h-full font-sans">
-        <ServiceWorkerRegistration />
-        {children}
+        <SettingsProvider>
+          <ServiceWorkerRegistration />
+          {children}
+        </SettingsProvider>
       </body>
     </html>
   );

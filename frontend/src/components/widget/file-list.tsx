@@ -177,6 +177,7 @@ export default function FileList({
         onChange={handleFolderChange}
       />
       <FileToolbar
+        currentPath={path}
         search={search}
         onSearchChange={setSearch}
         viewMode={viewMode}

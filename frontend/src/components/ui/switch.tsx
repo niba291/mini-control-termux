@@ -6,18 +6,21 @@ interface SwitchProps {
   checked: boolean;
   onCheckedChange: (checked: boolean) => void;
   className?: string;
+  label?: string;
 }
 
 export default function Switch({
   checked,
   onCheckedChange,
   className,
+  label,
 }: SwitchProps) {
   return (
     <button
       type="button"
       role="switch"
       aria-checked={checked}
+      aria-label={label}
       onClick={() => onCheckedChange(!checked)}
       className={cn(
         "relative shrink-0 w-10 h-6 rounded-full transition-colors",

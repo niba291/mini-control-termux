@@ -1,6 +1,8 @@
 @import "tailwindcss";
 
 :root {
+  color-scheme: light;
+
   --background: #f8f9fa;
   --foreground: #18181b;
 
@@ -60,8 +62,66 @@
   --terminal-orange: #fb923c;
 }
 
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  --background: #09090b;
+  --foreground: #f4f4f5;
+
+  --canvas: #09090b;
+  --sidebar: #09090b;
+  --surface: #18181b;
+  --surface-hover: rgba(39, 39, 42, 0.6);
+  --surface-muted: #27272a;
+  --surface-pressed: #27272a;
+  --surface-active: #3f3f46;
+  --field: #27272a;
+
+  --border: #27272a;
+  --border-subtle: #27272a;
+  --border-strong: #3f3f46;
+  --border-control: #3f3f46;
+
+  --muted: #a1a1aa;
+  --muted-strong: #d4d4d8;
+  --subtle: #71717a;
+
+  --primary: #60a5fa;
+  --primary-strong: #93c5fd;
+  --primary-soft: rgba(30, 58, 138, 0.3);
+  --primary-border: #1e40af;
+
+  --danger: #f87171;
+  --danger-hover-text: #fca5a5;
+  --danger-soft: rgba(127, 29, 29, 0.2);
+  --danger-border: #7f1d1d;
+
+  --success: #4ade80;
+  --warning: #fbbf24;
+  --control-off: #52525b;
+
+  --overlay: rgba(0, 0, 0, 0.6);
+  --overlay-strong: rgba(0, 0, 0, 0.7);
+
+  --terminal-bg: #09090b;
+  --terminal-panel: #18181b;
+  --terminal-border: #27272a;
+  --terminal-border-strong: #3f3f46;
+  --terminal-active: #27272a;
+  --terminal-active-strong: #3f3f46;
+  --terminal-text: #e4e4e7;
+  --terminal-muted: #71717a;
+  --terminal-green: #4ade80;
+  --terminal-yellow: #facc15;
+  --terminal-blue: #60a5fa;
+  --terminal-red: #f87171;
+  --terminal-orange: #fb923c;
+}
+
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+
     --background: #09090b;
     --foreground: #f4f4f5;
 

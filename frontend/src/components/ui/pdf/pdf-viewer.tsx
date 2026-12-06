@@ -5,6 +5,7 @@ import { Document, Page } from "react-pdf";
 import { TEXT } from "@/config/texts";
 import { cn } from "@/utils/cn";
 import { useSwipeNavigation } from "@/hooks/use-swipe-navigation";
+import { useSettings } from "@/hooks/use-settings";
 import PdfThumbnailList from "@/components/ui/pdf/pdf-thumbnail";
 import PdfToolbar from "@/components/ui/pdf/pdf-toolbar";
 import {
@@ -58,6 +59,7 @@ function resolvePage(
 }
 
 export default function PdfViewer({ fileUrl, fileName }: PdfViewerProps) {
+  const { settings } = useSettings();
   const [pdfState, setPdfState] = useState<PdfState>({
     fileUrl,
     page: 1,
@@ -160,6 +162,8 @@ export default function PdfViewer({ fileUrl, fileName }: PdfViewerProps) {
 
   const { handleTouchStart, handleTouchEnd } = useSwipeNavigation({
     enabled: state.pageCount > 0,
+    keyboardEnabled: settings.keyboardNavigation,
+    touchEnabled: settings.swipeNavigation,
     onPrevious: () => changePage(-1),
     onNext: () => changePage(1),
     touchMoveTargetRef: containerRef,

@@ -7,6 +7,7 @@ import { getFileIcon, getMediaType } from "@/utils/media";
 import { TEXT } from "@/config/texts";
 import { useImageZoom } from "@/hooks/use-image-zoom";
 import { useSwipeNavigation } from "@/hooks/use-swipe-navigation";
+import { useSettings } from "@/hooks/use-settings";
 import { Button } from "@/components/ui/buttons";
 import { ViewerPanel } from "@/components/ui/overlays";
 import MediaAudio from "@/components/ui/media/media-audio";
@@ -95,8 +96,11 @@ export default function MediaViewer({
     return !!viewport && viewport.scrollWidth > viewport.clientWidth + 1;
   };
 
+  const { settings } = useSettings();
   const { handleTouchStart, handleTouchEnd } = useSwipeNavigation({
     enabled: canNavigate,
+    keyboardEnabled: settings.keyboardNavigation,
+    touchEnabled: settings.swipeNavigation,
     onPrevious: () => previousEntry && onNavigate(previousEntry),
     onNext: () => nextEntry && onNavigate(nextEntry),
     touchMoveTargetRef: mediaRootRef,

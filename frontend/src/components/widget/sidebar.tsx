@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { TEXT } from "@/config/texts";
 import { ENV } from "@/config/env";
 import { ListItem } from "@/components/ui/buttons";
@@ -22,6 +23,11 @@ export default function Sidebar({
 }: SidebarProps) {
   const atRoot = currentPath === ENV.initialPath;
   const { info, error } = useSystemInfo();
+  const router = useRouter();
+
+  const openSettings = () => {
+    router.push(`/settings?from=${encodeURIComponent(currentPath)}`);
+  };
   const memoryUsage = info?.memory
     ? Math.min(
         100,
@@ -68,6 +74,15 @@ export default function Sidebar({
           onClick={onToggleTerminal}
         >
           {TEXT.common.terminal}
+        </ListItem>
+
+        <ListItem
+          size="lg"
+          pill
+          leading={<span className="text-base leading-none">⚙️</span>}
+          onClick={openSettings}
+        >
+          {TEXT.settings.title}
         </ListItem>
       </nav>
 
