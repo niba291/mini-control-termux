@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { downloadFile, FileEntry } from "@/utils/api";
 import { getFileIcon, getMediaType } from "@/utils/media";
 import { TEXT } from "@/config/texts";
@@ -58,6 +58,7 @@ export default function MediaViewer({
   const videoRef = useRef<HTMLVideoElement>(null);
   const audioRef = useRef<HTMLAudioElement>(null);
   const { toggleFullscreen } = useFullscreen(mediaRootRef);
+  const [loopVideo, setLoopVideo] = useState(false);
 
   const mediaIndex = entries.findIndex((media) => media.path === entry.path);
   const previousEntry = mediaIndex > 0 ? entries[mediaIndex - 1] : null;
@@ -67,6 +68,10 @@ export default function MediaViewer({
   const contentUrl = `/api/files/content?path=${encodeURIComponent(
     entry.path
   )}`;
+  const handleVideoEnded = () => {
+    if (loopVideo || !nextEntry) return;
+    onNavigate(nextEntry);
+  };
 
   const isInControlsArea = (touch: { clientX: number; clientY: number }) => {
     if (type === "video") {
@@ -228,6 +233,19 @@ export default function MediaViewer({
                 </Button>
               </div>
             )}
+            {type === "video" && (
+              <Button
+                variant="ghost"
+                size="xs"
+                onClick={() => setLoopVideo((value) => !value)}
+                active={loopVideo}
+                aria-pressed={loopVideo}
+                aria-label={TEXT.media.loop}
+                title={TEXT.media.loop}
+              >
+                🔁 <span className="hidden sm:inline">{TEXT.media.loop}</span>
+              </Button>
+            )}
             <Button
               variant="link"
               size="xs"
@@ -268,7 +286,12 @@ export default function MediaViewer({
         ) : type === "pdf" ? (
           <PdfViewer fileUrl={contentUrl} fileName={entry.name} />
         ) : (
-          <MediaVideo src={contentUrl} videoRef={videoRef} />
+          <MediaVideo
+            src={contentUrl}
+            videoRef={videoRef}
+            loop={loopVideo}
+            onEnded={handleVideoEnded}
+          />
         )}
 
         {canNavigate && entries.length > 1 && (

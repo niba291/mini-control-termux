@@ -186,6 +186,7 @@ export const TEXT = {
     openNewTab: "Abrir en nueva pestaña",
     previous: "Medio anterior",
     next: "Medio siguiente",
+    loop: "Repetir",
     zoom: "Zoom de imagen",
     zoomIn: "Acercar imagen",
     zoomOut: "Alejar imagen",
