@@ -187,6 +187,7 @@ export const TEXT = {
     previous: "Medio anterior",
     next: "Medio siguiente",
     loop: "Repetir",
+    shuffle: "Aleatorio",
     fullscreen: "Pantalla completa",
     exitFullscreen: "Salir de pantalla completa",
     zoom: "Zoom de imagen",

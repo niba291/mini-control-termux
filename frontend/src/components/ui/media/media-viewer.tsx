@@ -59,25 +59,57 @@ export default function MediaViewer({
   const audioRef = useRef<HTMLAudioElement>(null);
   const { isFullscreen, toggleFullscreen } = useFullscreen(mediaRootRef);
   const [loopMedia, setLoopMedia] = useState(false);
+  const [shuffle, setShuffle] = useState(false);
 
   const mediaIndex = entries.findIndex((media) => media.path === entry.path);
   const previousEntry = mediaIndex > 0 ? entries[mediaIndex - 1] : null;
   const nextEntry = mediaIndex >= 0 ? entries[mediaIndex + 1] : null;
+  const isPlayable = type === "video" || type === "audio";
   const nextPlayableEntry =
     mediaIndex >= 0
       ? entries
           .slice(mediaIndex + 1)
           .find((item) => getMediaType(item.name) === type) ?? null
       : null;
-  const isPlayable = type === "video" || type === "audio";
+  const shuffleCandidates = isPlayable
+    ? entries.filter(
+        (item) =>
+          item.path !== entry.path && getMediaType(item.name) === type
+      )
+    : [];
   const canNavigate = type === "image" || isPlayable;
   const canFullscreen = canNavigate;
   const contentUrl = `/api/files/content?path=${encodeURIComponent(
     entry.path
   )}`;
+
+  const pickRandomEntry = () => {
+    if (!shuffleCandidates.length) return null;
+    return shuffleCandidates[
+      Math.floor(Math.random() * shuffleCandidates.length)
+    ];
+  };
+
+  const goNext = () => {
+    if (shuffle && isPlayable) {
+      const random = pickRandomEntry();
+      if (random) onNavigate(random);
+      return;
+    }
+    if (nextEntry) onNavigate(nextEntry);
+  };
+
+  const canGoNext =
+    shuffle && isPlayable ? shuffleCandidates.length > 0 : !!nextEntry;
+
   const handleMediaEnded = () => {
-    if (loopMedia || !nextPlayableEntry) return;
-    onNavigate(nextPlayableEntry);
+    if (loopMedia) return;
+    if (shuffle && isPlayable) {
+      const random = pickRandomEntry();
+      if (random) onNavigate(random);
+      return;
+    }
+    if (nextPlayableEntry) onNavigate(nextPlayableEntry);
   };
 
   const isInControlsArea = (touch: { clientX: number; clientY: number }) => {
@@ -126,12 +158,12 @@ export default function MediaViewer({
     previousKey: shortcuts["media:previous"] ?? "ArrowLeft",
     nextKey: shortcuts["media:next"] ?? "ArrowRight",
     onPrevious: () => previousEntry && onNavigate(previousEntry),
-    onNext: () => nextEntry && onNavigate(nextEntry),
+    onNext: goNext,
     touchMoveTargetRef: mediaRootRef,
     isTouchBlocked: isInControlsArea,
     canSwipe: () => type !== "image" || !isImageScrollable(),
     canGoPrevious: !!previousEntry,
-    canGoNext: !!nextEntry,
+    canGoNext,
     keyboardIgnoreSelector: KEYBOARD_IGNORE,
   });
 
@@ -281,6 +313,19 @@ export default function MediaViewer({
                 🔁 <span className="hidden sm:inline">{TEXT.media.loop}</span>
               </Button>
             )}
+            {isPlayable && (
+              <Button
+                variant="ghost"
+                size="xs"
+                onClick={() => setShuffle((value) => !value)}
+                active={shuffle}
+                aria-pressed={shuffle}
+                aria-label={TEXT.media.shuffle}
+                title={TEXT.media.shuffle}
+              >
+                🔀 <span className="hidden sm:inline">{TEXT.media.shuffle}</span>
+              </Button>
+            )}
             <Button
               variant="link"
               size="xs"
@@ -363,8 +408,8 @@ export default function MediaViewer({
               variant="ghost"
               size="icon"
               className="absolute right-3 top-1/2 -translate-y-1/2 text-white hover:bg-transparent disabled:opacity-30"
-              onClick={() => nextEntry && onNavigate(nextEntry)}
-              disabled={!nextEntry}
+              onClick={goNext}
+              disabled={!canGoNext}
               aria-label={TEXT.media.next}
               title={TEXT.media.next}
             >
