@@ -1,10 +1,12 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import { downloadFile, FileEntry } from "@/utils/api";
 import { getFileIcon, getMediaType } from "@/utils/media";
 import { TEXT } from "@/config/texts";
+import { matchesShortcut } from "@/config/shortcuts";
+import { useFullscreen } from "@/hooks/use-fullscreen";
 import { useImageZoom } from "@/hooks/use-image-zoom";
 import { useSwipeNavigation } from "@/hooks/use-swipe-navigation";
 import { useSettings } from "@/hooks/use-settings";
@@ -15,6 +17,8 @@ import MediaImage from "@/components/ui/media/media-image";
 import MediaVideo from "@/components/ui/media/media-video";
 
 const VIDEO_CONTROLS_HEIGHT = 56;
+const KEYBOARD_IGNORE =
+  "input, textarea, select, [contenteditable='true'], video, audio";
 
 const PdfViewer = dynamic(() => import("@/components/ui/pdf/pdf-viewer"), {
   ssr: false,
@@ -52,11 +56,13 @@ export default function MediaViewer({
   const mediaRootRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const audioRef = useRef<HTMLAudioElement>(null);
+  const { toggleFullscreen } = useFullscreen(mediaRootRef);
 
   const mediaIndex = entries.findIndex((media) => media.path === entry.path);
   const previousEntry = mediaIndex > 0 ? entries[mediaIndex - 1] : null;
   const nextEntry = mediaIndex >= 0 ? entries[mediaIndex + 1] : null;
   const canNavigate = type === "image" || type === "video" || type === "audio";
+  const canFullscreen = canNavigate;
   const contentUrl = `/api/files/content?path=${encodeURIComponent(
     entry.path
   )}`;
@@ -97,6 +103,7 @@ export default function MediaViewer({
   };
 
   const { settings, shortcuts } = useSettings();
+  const fullscreenKey = shortcuts["media:fullscreen"] ?? "f";
   const { handleTouchStart, handleTouchEnd } = useSwipeNavigation({
     enabled: canNavigate,
     keyboardEnabled: settings.keyboardNavigation,
@@ -110,8 +117,25 @@ export default function MediaViewer({
     canSwipe: () => type !== "image" || !isImageScrollable(),
     canGoPrevious: !!previousEntry,
     canGoNext: !!nextEntry,
-    keyboardIgnoreSelector: "input, textarea, select, [contenteditable='true'], video, audio",
+    keyboardIgnoreSelector: KEYBOARD_IGNORE,
   });
+
+  useEffect(() => {
+    if (!canFullscreen || !settings.keyboardNavigation) return;
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (!matchesShortcut(event, fullscreenKey)) return;
+
+      const target = event.target as HTMLElement | null;
+      if (target?.closest(KEYBOARD_IGNORE)) return;
+
+      event.preventDefault();
+      toggleFullscreen();
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [canFullscreen, settings.keyboardNavigation, fullscreenKey, toggleFullscreen]);
 
   return (
     <ViewerPanel
@@ -192,7 +216,7 @@ export default function MediaViewer({
     >
       <div
         ref={mediaRootRef}
-        className="relative flex h-full w-full items-center justify-center"
+        className="relative flex h-full w-full items-center justify-center bg-black"
         onTouchStart={handleTouchStart}
         onTouchEnd={handleTouchEnd}
       >

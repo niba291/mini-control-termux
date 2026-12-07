@@ -3,6 +3,7 @@ import { ENV } from "@/config/env";
 export type ShortcutId =
   | "media:previous"
   | "media:next"
+  | "media:fullscreen"
   | "terminal:historyUp"
   | "terminal:historyDown"
   | "terminal:clear"
@@ -20,6 +21,11 @@ export interface ShortcutDefinition {
 export const SHORTCUTS: ShortcutDefinition[] = [
   { id: "media:previous", label: "Medio anterior", defaultKey: "ArrowLeft" },
   { id: "media:next", label: "Medio siguiente", defaultKey: "ArrowRight" },
+  {
+    id: "media:fullscreen",
+    label: "Pantalla completa",
+    defaultKey: "f",
+  },
   {
     id: "terminal:historyUp",
     label: "Historial anterior",

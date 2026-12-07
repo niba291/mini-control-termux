@@ -62,6 +62,7 @@ export default function Home() {
 
     const handleEscape = (event: KeyboardEvent) => {
       if (event.key !== (shortcuts["close"] ?? "Escape")) return;
+      if (document.fullscreenElement) return;
       event.preventDefault();
       closeViewer();
     };
