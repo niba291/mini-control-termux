@@ -17,6 +17,7 @@ import MediaImage from "@/components/ui/media/media-image";
 import MediaVideo from "@/components/ui/media/media-video";
 
 const VIDEO_CONTROLS_HEIGHT = 56;
+const VIDEO_SEEK_STEP = 5;
 const KEYBOARD_IGNORE =
   "input, textarea, select, [contenteditable='true'], video, audio";
 
@@ -104,6 +105,8 @@ export default function MediaViewer({
 
   const { settings, shortcuts } = useSettings();
   const fullscreenKey = shortcuts["media:fullscreen"] ?? "f";
+  const rewindKey = shortcuts["video:rewind"] ?? "j";
+  const forwardKey = shortcuts["video:forward"] ?? "l";
   const { handleTouchStart, handleTouchEnd } = useSwipeNavigation({
     enabled: canNavigate,
     keyboardEnabled: settings.keyboardNavigation,
@@ -121,21 +124,50 @@ export default function MediaViewer({
   });
 
   useEffect(() => {
-    if (!canFullscreen || !settings.keyboardNavigation) return;
+    if (!settings.keyboardNavigation) return;
 
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (!matchesShortcut(event, fullscreenKey)) return;
-
       const target = event.target as HTMLElement | null;
       if (target?.closest(KEYBOARD_IGNORE)) return;
 
+      if (canFullscreen && matchesShortcut(event, fullscreenKey)) {
+        event.preventDefault();
+        toggleFullscreen();
+        return;
+      }
+
+      if (type !== "video") return;
+
+      const delta = matchesShortcut(event, rewindKey)
+        ? -VIDEO_SEEK_STEP
+        : matchesShortcut(event, forwardKey)
+          ? VIDEO_SEEK_STEP
+          : 0;
+      if (!delta) return;
+
+      const video = videoRef.current;
+      if (!video) return;
+
       event.preventDefault();
-      toggleFullscreen();
+      const duration = Number.isFinite(video.duration) ? video.duration : 0;
+      const nextTime = video.currentTime + delta;
+      video.currentTime = Math.max(
+        0,
+        duration ? Math.min(duration, nextTime) : nextTime
+      );
     };
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [canFullscreen, settings.keyboardNavigation, fullscreenKey, toggleFullscreen]);
+  }, [
+    settings.keyboardNavigation,
+    canFullscreen,
+    fullscreenKey,
+    toggleFullscreen,
+    type,
+    rewindKey,
+    forwardKey,
+  ]);
 
   return (
     <ViewerPanel

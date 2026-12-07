@@ -4,6 +4,8 @@ export type ShortcutId =
   | "media:previous"
   | "media:next"
   | "media:fullscreen"
+  | "video:rewind"
+  | "video:forward"
   | "terminal:historyUp"
   | "terminal:historyDown"
   | "terminal:clear"
@@ -26,6 +28,8 @@ export const SHORTCUTS: ShortcutDefinition[] = [
     label: "Pantalla completa",
     defaultKey: "f",
   },
+  { id: "video:rewind", label: "Retroceder 5 s", defaultKey: "j" },
+  { id: "video:forward", label: "Avanzar 5 s", defaultKey: "l" },
   {
     id: "terminal:historyUp",
     label: "Historial anterior",
