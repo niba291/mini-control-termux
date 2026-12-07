@@ -17,7 +17,7 @@ import MediaImage from "@/components/ui/media/media-image";
 import MediaVideo from "@/components/ui/media/media-video";
 
 const VIDEO_CONTROLS_HEIGHT = 56;
-const VIDEO_SEEK_STEP = 5;
+const PLAYBACK_SEEK_STEP = 5;
 const KEYBOARD_IGNORE =
   "input, textarea, select, [contenteditable='true'], video, audio";
 
@@ -58,19 +58,26 @@ export default function MediaViewer({
   const videoRef = useRef<HTMLVideoElement>(null);
   const audioRef = useRef<HTMLAudioElement>(null);
   const { isFullscreen, toggleFullscreen } = useFullscreen(mediaRootRef);
-  const [loopVideo, setLoopVideo] = useState(false);
+  const [loopMedia, setLoopMedia] = useState(false);
 
   const mediaIndex = entries.findIndex((media) => media.path === entry.path);
   const previousEntry = mediaIndex > 0 ? entries[mediaIndex - 1] : null;
   const nextEntry = mediaIndex >= 0 ? entries[mediaIndex + 1] : null;
-  const canNavigate = type === "image" || type === "video" || type === "audio";
+  const nextPlayableEntry =
+    mediaIndex >= 0
+      ? entries
+          .slice(mediaIndex + 1)
+          .find((item) => getMediaType(item.name) === type) ?? null
+      : null;
+  const isPlayable = type === "video" || type === "audio";
+  const canNavigate = type === "image" || isPlayable;
   const canFullscreen = canNavigate;
   const contentUrl = `/api/files/content?path=${encodeURIComponent(
     entry.path
   )}`;
-  const handleVideoEnded = () => {
-    if (loopVideo || !nextEntry) return;
-    onNavigate(nextEntry);
+  const handleMediaEnded = () => {
+    if (loopMedia || !nextPlayableEntry) return;
+    onNavigate(nextPlayableEntry);
   };
 
   const isInControlsArea = (touch: { clientX: number; clientY: number }) => {
@@ -141,22 +148,22 @@ export default function MediaViewer({
         return;
       }
 
-      if (type !== "video") return;
+      if (!isPlayable) return;
 
       const delta = matchesShortcut(event, rewindKey)
-        ? -VIDEO_SEEK_STEP
+        ? -PLAYBACK_SEEK_STEP
         : matchesShortcut(event, forwardKey)
-          ? VIDEO_SEEK_STEP
+          ? PLAYBACK_SEEK_STEP
           : 0;
       if (!delta) return;
 
-      const video = videoRef.current;
-      if (!video) return;
+      const media = type === "audio" ? audioRef.current : videoRef.current;
+      if (!media) return;
 
       event.preventDefault();
-      const duration = Number.isFinite(video.duration) ? video.duration : 0;
-      const nextTime = video.currentTime + delta;
-      video.currentTime = Math.max(
+      const duration = Number.isFinite(media.duration) ? media.duration : 0;
+      const nextTime = media.currentTime + delta;
+      media.currentTime = Math.max(
         0,
         duration ? Math.min(duration, nextTime) : nextTime
       );
@@ -169,6 +176,7 @@ export default function MediaViewer({
     canFullscreen,
     fullscreenKey,
     toggleFullscreen,
+    isPlayable,
     type,
     rewindKey,
     forwardKey,
@@ -260,13 +268,13 @@ export default function MediaViewer({
                 ⛶
               </Button>
             )}
-            {type === "video" && (
+            {isPlayable && (
               <Button
                 variant="ghost"
                 size="xs"
-                onClick={() => setLoopVideo((value) => !value)}
-                active={loopVideo}
-                aria-pressed={loopVideo}
+                onClick={() => setLoopMedia((value) => !value)}
+                active={loopMedia}
+                aria-pressed={loopMedia}
                 aria-label={TEXT.media.loop}
                 title={TEXT.media.loop}
               >
@@ -321,15 +329,20 @@ export default function MediaViewer({
             onLoad={fitImage}
           />
         ) : type === "audio" ? (
-          <MediaAudio src={contentUrl} audioRef={audioRef} />
+          <MediaAudio
+            src={contentUrl}
+            audioRef={audioRef}
+            loop={loopMedia}
+            onEnded={handleMediaEnded}
+          />
         ) : type === "pdf" ? (
           <PdfViewer fileUrl={contentUrl} fileName={entry.name} />
         ) : (
           <MediaVideo
             src={contentUrl}
             videoRef={videoRef}
-            loop={loopVideo}
-            onEnded={handleVideoEnded}
+            loop={loopMedia}
+            onEnded={handleMediaEnded}
           />
         )}
 
