@@ -57,7 +57,7 @@ export default function MediaViewer({
   const mediaRootRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const audioRef = useRef<HTMLAudioElement>(null);
-  const { toggleFullscreen } = useFullscreen(mediaRootRef);
+  const { isFullscreen, toggleFullscreen } = useFullscreen(mediaRootRef);
   const [loopVideo, setLoopVideo] = useState(false);
 
   const mediaIndex = entries.findIndex((media) => media.path === entry.path);
@@ -181,7 +181,7 @@ export default function MediaViewer({
       icon={getFileIcon(entry.name, false)}
       className="border-0 rounded-none bg-transparent shadow-none"
       headerClassName="bg-transparent"
-      footerClassName="bg-transparent"
+      footerClassName="bg-transparent flex-wrap gap-y-1"
       actions={
         <Button variant="ghost" size="xs" onClick={onClose}>
           {TEXT.common.close}
@@ -190,11 +190,13 @@ export default function MediaViewer({
       bodyClassName="relative bg-black overflow-hidden"
       footer={
         <>
-          <span className="font-mono text-muted capitalize">{type}</span>
-          <div className="flex items-center gap-3">
+          <span className="hidden font-mono text-muted capitalize sm:inline">
+            {type}
+          </span>
+          <div className="ml-auto flex flex-wrap items-center justify-end gap-x-3 gap-y-1">
             {type === "image" && (
               <div
-                className="mr-2 flex items-center gap-1"
+                className="mr-0 flex items-center gap-1 sm:mr-2"
                 role="group"
                 aria-label={TEXT.media.zoom}
               >
@@ -229,9 +231,34 @@ export default function MediaViewer({
                   aria-label={TEXT.media.resetZoom}
                   title={TEXT.media.resetZoom}
                 >
-                  {TEXT.media.resetZoom}
+                  <span className="hidden sm:inline">
+                    {TEXT.media.resetZoom}
+                  </span>
+                  <span className="sm:hidden" aria-hidden="true">
+                    ↺
+                  </span>
                 </Button>
               </div>
+            )}
+            {type === "image" && (
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                onClick={toggleFullscreen}
+                active={isFullscreen}
+                aria-label={
+                  isFullscreen
+                    ? TEXT.media.exitFullscreen
+                    : TEXT.media.fullscreen
+                }
+                title={
+                  isFullscreen
+                    ? TEXT.media.exitFullscreen
+                    : TEXT.media.fullscreen
+                }
+              >
+                ⛶
+              </Button>
             )}
             {type === "video" && (
               <Button
@@ -250,15 +277,27 @@ export default function MediaViewer({
               variant="link"
               size="xs"
               onClick={() => window.open(contentUrl, "_blank")}
+              aria-label={TEXT.media.openNewTab}
+              title={TEXT.media.openNewTab}
             >
-              {TEXT.media.openNewTab}
+              <span className="hidden sm:inline">{TEXT.media.openNewTab}</span>
+              <span className="sm:hidden" aria-hidden="true">
+                ↗
+              </span>
             </Button>
             <Button
               variant="link"
               size="xs"
               onClick={() => downloadFile(entry.path, entry.name)}
+              aria-label={TEXT.common.download}
+              title={TEXT.common.download}
             >
-              ⬇ {TEXT.common.download}
+              <span className="hidden sm:inline">
+                ⬇ {TEXT.common.download}
+              </span>
+              <span className="sm:hidden" aria-hidden="true">
+                ⬇
+              </span>
             </Button>
           </div>
         </>
