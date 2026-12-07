@@ -26,7 +26,7 @@ import FileContextMenu from "@/components/widget/file-context-menu";
 import FileUploadPanel from "@/components/widget/file-upload-panel";
 import {
   DeleteDialog,
-  NewFolderDialog,
+  NameDialog,
   RenameDialog,
   UploadDialog,
 } from "@/components/widget/file-dialogs";
@@ -129,6 +129,15 @@ export default function FileList({
     openCreate,
     handleCreate,
     handleCancelCreate,
+    creatingDoc,
+    docName,
+    setDocName,
+    docError,
+    setDocError,
+    docInputRef,
+    openCreateDoc,
+    handleCreateDoc,
+    handleCancelCreateDoc,
     renaming,
     renameName,
     setRenameName,
@@ -142,7 +151,12 @@ export default function FileList({
     openDelete: handleStartDelete,
     handleDelete,
     handleCancelDelete,
-  } = useFileActions({ path, reload, onError: setError });
+  } = useFileActions({
+    path,
+    reload,
+    onError: setError,
+    onCreatedFile: (entry) => onFileSelect(entry, navigableMedia),
+  });
 
   const scrollContainerRef = useRef<HTMLDivElement>(null);
 
@@ -186,6 +200,7 @@ export default function FileList({
         typeFilter={typeFilter}
         onTypeFilterChange={setTypeFilter}
         onNewFolder={openCreate}
+        onNewDocument={openCreateDoc}
         onUploadFile={openUploadDialog}
         onUploadFolder={openFolderDialog}
       />
@@ -317,8 +332,10 @@ export default function FileList({
         )}
       </div>
 
-      <NewFolderDialog
+      <NameDialog
         open={creating}
+        title={TEXT.modal.newFolder}
+        placeholder={TEXT.placeholder.folderName}
         name={folderName}
         error={createError}
         inputRef={folderInputRef}
@@ -328,6 +345,21 @@ export default function FileList({
         }}
         onSubmit={handleCreate}
         onCancel={handleCancelCreate}
+      />
+
+      <NameDialog
+        open={creatingDoc}
+        title={TEXT.modal.newDocument}
+        placeholder={TEXT.placeholder.documentName}
+        name={docName}
+        error={docError}
+        inputRef={docInputRef}
+        onNameChange={(value) => {
+          setDocName(value);
+          setDocError(null);
+        }}
+        onSubmit={handleCreateDoc}
+        onCancel={handleCancelCreateDoc}
       />
 
       <UploadDialog
@@ -374,6 +406,7 @@ export default function FileList({
         onDelete={handleStartDelete}
         onPaste={handlePaste}
         onNewFolder={openCreate}
+        onNewDocument={openCreateDoc}
         onUploadFile={openUploadDialog}
         onUploadFolder={openFolderDialog}
         onClose={closeMenu}

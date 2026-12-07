@@ -13,6 +13,7 @@ interface FileContextMenuProps {
   onDelete: (entry: FileEntry) => void;
   onPaste: () => void;
   onNewFolder: () => void;
+  onNewDocument: () => void;
   onUploadFile: () => void;
   onUploadFolder: () => void;
   onClose: () => void;
@@ -26,6 +27,7 @@ export default function FileContextMenu({
   onDelete,
   onPaste,
   onNewFolder,
+  onNewDocument,
   onUploadFile,
   onUploadFolder,
   onClose,
@@ -76,6 +78,11 @@ export default function FileContextMenu({
           label: TEXT.action.newFolder,
           icon: "📁",
           onClick: onNewFolder,
+        },
+        {
+          label: TEXT.action.newDocument,
+          icon: "📝",
+          onClick: onNewDocument,
         },
         {
           label: TEXT.action.uploadFile,

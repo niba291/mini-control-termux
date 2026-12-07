@@ -27,6 +27,7 @@ interface FileToolbarProps {
   typeFilter: FileTypeFilter;
   onTypeFilterChange: (value: FileTypeFilter) => void;
   onNewFolder: () => void;
+  onNewDocument: () => void;
   onUploadFile: () => void;
   onUploadFolder: () => void;
 }
@@ -41,6 +42,7 @@ export default function FileToolbar({
   typeFilter,
   onTypeFilterChange,
   onNewFolder,
+  onNewDocument,
   onUploadFile,
   onUploadFolder,
 }: FileToolbarProps) {
@@ -70,6 +72,7 @@ export default function FileToolbar({
 
   const actions = [
     { label: TEXT.button.newFolder, icon: "📁", run: onNewFolder },
+    { label: TEXT.button.newDocument, icon: "📝", run: onNewDocument },
     { label: TEXT.button.uploadFile, icon: "📤", run: onUploadFile },
     { label: TEXT.button.uploadFolder, icon: "📂", run: onUploadFolder },
   ];

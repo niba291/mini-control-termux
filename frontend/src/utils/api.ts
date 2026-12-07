@@ -143,6 +143,10 @@ export async function saveFileContent(
   }
 }
 
+export async function createFile(path: string): Promise<void> {
+  await saveFileContent(path, "", false);
+}
+
 export async function createDirectory(path: string): Promise<void> {
   const url = new URL(`/api/files/mkdir`, window.location.origin);
   url.searchParams.set("path", path);

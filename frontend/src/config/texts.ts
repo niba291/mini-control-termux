@@ -27,6 +27,7 @@ export const TEXT = {
     rename: "Renombrar",
     delete: "Eliminar",
     newFolder: "Nueva carpeta",
+    newDocument: "Nuevo documento",
     uploadFile: "Subir archivo",
     uploadFolder: "Subir carpeta",
   },
@@ -34,6 +35,7 @@ export const TEXT = {
     new: "Nuevo",
     options: "Opciones",
     newFolder: "Nueva carpeta",
+    newDocument: "Nuevo documento",
     uploadFile: "Subir archivo",
     uploadFolder: "Subir carpeta",
     retry: "Reintentar",
@@ -47,6 +49,7 @@ export const TEXT = {
   placeholder: {
     search: "Buscar en Mi unidad",
     folderName: "Nombre de la carpeta",
+    documentName: "Nombre del documento",
   },
   label: {
     name: "Nombre",
@@ -56,6 +59,7 @@ export const TEXT = {
   },
   modal: {
     newFolder: "Nueva carpeta",
+    newDocument: "Nuevo documento",
     uploadFile: "Subir archivo",
     rename: "Renombrar",
     confirmDelete: (name: string) => `¿Eliminar "${name}"?`,
@@ -147,6 +151,7 @@ export const TEXT = {
     newFolder: "Nueva carpeta",
     uploadFile: "Subir archivo",
     folderName: "Nombre de la carpeta",
+    defaultDocumentName: "documento.txt",
     fileName: "Nombre",
     size: "Tamaño",
     modified: "Modificado",
@@ -165,6 +170,7 @@ export const TEXT = {
     errors: {
       load: "Error al cargar los archivos",
       create: "Error al crear la carpeta",
+      createDocument: "Error al crear el documento",
       upload: "Error al subir el archivo",
       rename: "Error al renombrar",
       delete: "Error al eliminar el elemento",

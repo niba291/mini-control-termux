@@ -12,8 +12,10 @@ import { Button } from "@/components/ui/buttons";
 import { Dialog } from "@/components/ui/overlays";
 import { Input } from "@/components/ui/inputs";
 
-interface NewFolderDialogProps {
+interface NameDialogProps {
   open: boolean;
+  title: string;
+  placeholder?: string;
   name: string;
   error: string | null;
   inputRef: RefObject<HTMLInputElement | null>;
@@ -22,19 +24,21 @@ interface NewFolderDialogProps {
   onCancel: () => void;
 }
 
-export function NewFolderDialog({
+export function NameDialog({
   open,
+  title,
+  placeholder,
   name,
   error,
   inputRef,
   onNameChange,
   onSubmit,
   onCancel,
-}: NewFolderDialogProps) {
+}: NameDialogProps) {
   return (
     <Dialog
       open={open}
-      title={TEXT.modal.newFolder}
+      title={title}
       onSubmit={onSubmit}
       error={error}
       actions={
@@ -59,7 +63,7 @@ export function NewFolderDialog({
         autoFocus
         value={name}
         onChange={(event) => onNameChange(event.target.value)}
-        placeholder={TEXT.placeholder.folderName}
+        placeholder={placeholder}
       />
     </Dialog>
   );
