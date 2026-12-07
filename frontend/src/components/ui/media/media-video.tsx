@@ -17,6 +17,8 @@ export default function MediaVideo({ src, videoRef }: MediaVideoProps) {
       src={src}
       autoPlay={true}
       loop={true}
+      tabIndex={-1}
+      onFocus={(event) => event.currentTarget.blur()}
       className="max-w-full max-h-full text-primary-foreground"
     />
   );

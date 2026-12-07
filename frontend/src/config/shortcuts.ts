@@ -109,12 +109,13 @@ export function matchesShortcut(
   ).toLowerCase();
   const modifier = separatorIndex >= 0 ? trimmed.slice(0, separatorIndex) : "";
 
+  const hasModifier = Boolean(event.ctrlKey || event.metaKey);
   const modifierOk =
-    modifier === "" ||
-    modifier === "ctrl" ||
-    modifier === "control"
-      ? Boolean(event.ctrlKey || event.metaKey)
-      : Boolean(event.metaKey);
+    modifier === ""
+      ? !hasModifier
+      : modifier === "ctrl" || modifier === "control"
+        ? hasModifier
+        : Boolean(event.metaKey);
 
   return Boolean(key) && event.key.toLowerCase() === key && modifierOk && !event.altKey;
 }
