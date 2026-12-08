@@ -283,7 +283,7 @@ export default function FileList({
         ) : (
           <div
             ref={surfaceRef}
-            className={`relative overflow-hidden pb-16 ${lasso ? "select-none" : ""}`}
+            className={`relative min-h-full overflow-hidden ${lasso ? "select-none" : ""}`}
             onPointerDown={handlePointerDown}
             onPointerMove={handlePointerMove}
             onPointerUp={handlePointerUp}
