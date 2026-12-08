@@ -2,7 +2,7 @@
 
 import { cn } from "@/utils/cn";
 
-export type DotTone = "primary" | "success" | "muted";
+export type DotTone = "primary" | "success" | "muted" | "warning" | "danger";
 
 interface DotProps {
   tone?: DotTone;
@@ -14,6 +14,8 @@ const TONES: Record<DotTone, string> = {
   primary: "bg-primary",
   success: "bg-terminal-green",
   muted: "bg-terminal-active-strong",
+  warning: "bg-warning",
+  danger: "bg-danger-solid",
 };
 
 export default function Dot({

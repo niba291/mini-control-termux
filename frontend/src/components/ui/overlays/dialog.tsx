@@ -15,6 +15,7 @@ interface DialogProps {
   onClose?: () => void;
   onSubmit?: (event: FormEvent<HTMLFormElement>) => void;
   error?: string | null;
+  size?: "md" | "lg" | "xl";
   tone?: Tone;
   titleId?: string;
   titleClassName?: string;
@@ -25,6 +26,12 @@ interface DialogProps {
   closeKey?: string;
 }
 
+const SIZES: Record<NonNullable<DialogProps["size"]>, string> = {
+  md: "max-w-md",
+  lg: "max-w-lg",
+  xl: "max-w-3xl",
+};
+
 export default function Dialog({
   open,
   title,
@@ -33,6 +40,7 @@ export default function Dialog({
   onClose,
   onSubmit,
   error,
+  size = "md",
   tone = "surface",
   titleId,
   titleClassName,
@@ -82,7 +90,8 @@ export default function Dialog({
   );
 
   const panel = cn(
-    "w-full max-w-md border shadow-2xl",
+    "w-full border shadow-2xl",
+    SIZES[size],
     isTerminal
       ? "rounded-lg border-terminal-border-strong bg-terminal-panel p-4"
       : "rounded-2xl border-border bg-surface p-6",

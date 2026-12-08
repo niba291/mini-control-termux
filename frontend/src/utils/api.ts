@@ -61,6 +61,36 @@ export interface UploadProgress {
   percent: number;
 }
 
+export interface DockerContainer {
+  id: string;
+  name: string;
+  image: string;
+  state: string;
+  status: string;
+  ports: string;
+  created_at: string;
+}
+
+export interface DockerContainersResponse {
+  containers: DockerContainer[];
+}
+
+export interface DockerContainerLogsResponse {
+  container: string;
+  logs: string;
+}
+
+function readApiError(text: string): string {
+  if (!text) return "";
+
+  try {
+    const parsed = JSON.parse(text) as { message?: string };
+    return typeof parsed.message === "string" ? parsed.message : "";
+  } catch {
+    return text;
+  }
+}
+
 async function requestJson<T>(input: RequestInfo | URL, init?: RequestInit): Promise<T> {
   const res = await fetch(input.toString(), {
     ...init,
@@ -72,7 +102,9 @@ async function requestJson<T>(input: RequestInfo | URL, init?: RequestInit): Pro
 
   if (!res.ok) {
     const text = await res.text().catch(() => "");
-    throw new Error(`Error de API ${res.status}: ${text || res.statusText}`);
+    throw new Error(
+      readApiError(text) || `Error de API ${res.status}: ${res.statusText}`
+    );
   }
 
   return (await res.json()) as T;
@@ -262,4 +294,59 @@ export async function downloadFile(
   a.click();
   document.body.removeChild(a);
   URL.revokeObjectURL(blobUrl);
+}
+
+export async function listDockerContainers(): Promise<DockerContainersResponse> {
+  return requestJson<DockerContainersResponse>(`/api/docker/containers`, {
+    cache: "no-store",
+  });
+}
+
+async function dockerAction(
+  id: string,
+  action: "start" | "stop" | "restart"
+): Promise<void> {
+  const url = new URL(
+    `/api/docker/containers/${encodeURIComponent(id)}/${action}`,
+    window.location.origin
+  );
+  await requestJson(url, { method: "POST" });
+}
+
+export async function startDockerContainer(id: string): Promise<void> {
+  await dockerAction(id, "start");
+}
+
+export async function stopDockerContainer(id: string): Promise<void> {
+  await dockerAction(id, "stop");
+}
+
+export async function restartDockerContainer(id: string): Promise<void> {
+  await dockerAction(id, "restart");
+}
+
+export async function removeDockerContainer(
+  id: string,
+  force = false
+): Promise<void> {
+  const url = new URL(
+    `/api/docker/containers/${encodeURIComponent(id)}`,
+    window.location.origin
+  );
+  if (force) url.searchParams.set("force", "true");
+
+  await requestJson(url, { method: "DELETE" });
+}
+
+export async function getDockerContainerLogs(
+  id: string,
+  tail = 200
+): Promise<DockerContainerLogsResponse> {
+  const url = new URL(
+    `/api/docker/containers/${encodeURIComponent(id)}/logs`,
+    window.location.origin
+  );
+  url.searchParams.set("tail", String(tail));
+
+  return requestJson<DockerContainerLogsResponse>(url, { cache: "no-store" });
 }

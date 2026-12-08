@@ -82,7 +82,7 @@ export default function SettingsDialog() {
       onClose={closeSettings}
       closeOnEscape
       closeKey={shortcuts["close"] ?? "Escape"}
-      panelClassName="max-w-lg"
+      size="lg"
       actions={
         <>
           <Button variant="ghost" size="sm" onClick={resetSettings}>

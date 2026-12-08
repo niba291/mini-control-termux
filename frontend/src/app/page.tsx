@@ -5,15 +5,18 @@ import { FileEntry } from "@/utils/api";
 import { getMediaType } from "@/utils/media";
 import Sidebar from "@/components/widget/sidebar";
 import FileList from "@/components/widget/file-list";
+import DockerPanel from "@/components/widget/docker-panel";
 import { FileEditor } from "@/components/ui/files";
 import { MediaViewer } from "@/components/ui/media";
 import { Terminal } from "@/components/ui/terminal";
 import { Button } from "@/components/ui/buttons";
 import { ENV } from "@/config/env";
+import { TEXT } from "@/config/texts";
 import { useSettings } from "@/hooks/use-settings";
 
 export default function Home() {
   const [currentPath, setCurrentPath] = useState(ENV.initialPath);
+  const [dockerOpen, setDockerOpen] = useState(false);
   const [selectedFile, setSelectedFile] = useState<FileEntry | null>(null);
   const [mediaEntries, setMediaEntries] = useState<FileEntry[]>([]);
   const [terminalOpen, setTerminalOpen] = useState(ENV.terminalOpen);
@@ -35,6 +38,7 @@ export default function Home() {
   const navigate = useCallback((path: string) => {
     window.history.pushState(null, "", `?path=${encodeURIComponent(path)}`);
     setCurrentPath(path);
+    setDockerOpen(false);
     closeViewer();
   }, [closeViewer]);
 
@@ -48,6 +52,7 @@ export default function Home() {
         new URLSearchParams(window.location.search).get("path") ||
         ENV.initialPath;
       setCurrentPath(p);
+      setDockerOpen(false);
       closeViewer();
     };
 
@@ -76,17 +81,23 @@ export default function Home() {
       <Sidebar
         currentPath={currentPath}
         onNavigate={navigate}
+        dockerOpen={dockerOpen}
+        onOpenDocker={() => setDockerOpen(true)}
         terminalOpen={terminalOpen}
         onToggleTerminal={() => setTerminalOpen((open) => !open)}
       />
 
       <main className="flex-1 flex flex-col min-w-0 h-full">
         <div className="flex-1 min-h-0">
-          <FileList
-            path={currentPath}
-            onNavigate={navigate}
-            onFileSelect={handleFileSelect}
-          />
+          {dockerOpen ? (
+            <DockerPanel />
+          ) : (
+            <FileList
+              path={currentPath}
+              onNavigate={navigate}
+              onFileSelect={handleFileSelect}
+            />
+          )}
         </div>
 
         {terminalOpen && (
@@ -131,6 +142,19 @@ export default function Home() {
           </div>
         </div>
       )}
+
+      <Button
+        variant="primary"
+        size="fab"
+        pill
+        active={dockerOpen}
+        onClick={() => setDockerOpen((open) => !open)}
+        className="md:hidden fixed bottom-4 right-20 z-40 shadow-lg"
+        aria-label={TEXT.docker.title}
+        aria-pressed={dockerOpen}
+      >
+        🐳
+      </Button>
 
       <Button
         variant="primary"

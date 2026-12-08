@@ -11,6 +11,8 @@ import { formatBytes } from "@/utils/media";
 interface SidebarProps {
   currentPath: string;
   onNavigate: (path: string) => void;
+  dockerOpen: boolean;
+  onOpenDocker: () => void;
   terminalOpen: boolean;
   onToggleTerminal: () => void;
 }
@@ -18,6 +20,8 @@ interface SidebarProps {
 export default function Sidebar({
   currentPath,
   onNavigate,
+  dockerOpen,
+  onOpenDocker,
   terminalOpen,
   onToggleTerminal,
 }: SidebarProps) {
@@ -71,12 +75,23 @@ export default function Sidebar({
         <ListItem
           size="lg"
           pill
-          active={atRoot}
+          active={atRoot && !dockerOpen}
           activeVariant="primary"
           leading={<span className="text-base leading-none">🗂️</span>}
           onClick={() => onNavigate(ENV.initialPath)}
         >
           {TEXT.sidebar.drive}
+        </ListItem>
+
+        <ListItem
+          size="lg"
+          pill
+          active={dockerOpen}
+          activeVariant="neutral"
+          leading={<span className="text-base leading-none">🐳</span>}
+          onClick={onOpenDocker}
+        >
+          {TEXT.docker.title}
         </ListItem>
 
         <ListItem
