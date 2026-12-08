@@ -13,6 +13,8 @@ interface SidebarProps {
   onNavigate: (path: string) => void;
   dockerOpen: boolean;
   onOpenDocker: () => void;
+  cronOpen: boolean;
+  onOpenCron: () => void;
   terminalOpen: boolean;
   onToggleTerminal: () => void;
 }
@@ -22,6 +24,8 @@ export default function Sidebar({
   onNavigate,
   dockerOpen,
   onOpenDocker,
+  cronOpen,
+  onOpenCron,
   terminalOpen,
   onToggleTerminal,
 }: SidebarProps) {
@@ -103,6 +107,17 @@ export default function Sidebar({
           onClick={onToggleTerminal}
         >
           {TEXT.common.terminal}
+        </ListItem>
+
+        <ListItem
+          size="lg"
+          pill
+          active={cronOpen}
+          activeVariant="neutral"
+          leading={<span className="text-base leading-none">🕒</span>}
+          onClick={onOpenCron}
+        >
+          {TEXT.cron.title}
         </ListItem>
 
         <ListItem

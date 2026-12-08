@@ -6,6 +6,7 @@ import { getMediaType } from "@/utils/media";
 import Sidebar from "@/components/widget/sidebar";
 import FileList from "@/components/widget/file-list";
 import DockerPanel from "@/components/widget/docker-panel";
+import CronPanel from "@/components/widget/cron-panel";
 import { FileEditor } from "@/components/ui/files";
 import { MediaViewer } from "@/components/ui/media";
 import { Terminal } from "@/components/ui/terminal";
@@ -17,6 +18,7 @@ import { useSettings } from "@/hooks/use-settings";
 export default function Home() {
   const [currentPath, setCurrentPath] = useState(ENV.initialPath);
   const [dockerOpen, setDockerOpen] = useState(false);
+  const [cronOpen, setCronOpen] = useState(false);
   const [selectedFile, setSelectedFile] = useState<FileEntry | null>(null);
   const [mediaEntries, setMediaEntries] = useState<FileEntry[]>([]);
   const [terminalOpen, setTerminalOpen] = useState(ENV.terminalOpen);
@@ -39,6 +41,7 @@ export default function Home() {
     window.history.pushState(null, "", `?path=${encodeURIComponent(path)}`);
     setCurrentPath(path);
     setDockerOpen(false);
+    setCronOpen(false);
     closeViewer();
   }, [closeViewer]);
 
@@ -53,6 +56,7 @@ export default function Home() {
         ENV.initialPath;
       setCurrentPath(p);
       setDockerOpen(false);
+      setCronOpen(false);
       closeViewer();
     };
 
@@ -83,6 +87,8 @@ export default function Home() {
         onNavigate={navigate}
         dockerOpen={dockerOpen}
         onOpenDocker={() => setDockerOpen(true)}
+        cronOpen={cronOpen}
+        onOpenCron={() => setCronOpen(true)}
         terminalOpen={terminalOpen}
         onToggleTerminal={() => setTerminalOpen((open) => !open)}
       />
@@ -91,6 +97,8 @@ export default function Home() {
         <div className="flex-1 min-h-0">
           {dockerOpen ? (
             <DockerPanel />
+          ) : cronOpen ? (
+            <CronPanel />
           ) : (
             <FileList
               path={currentPath}

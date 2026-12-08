@@ -350,3 +350,49 @@ export async function getDockerContainerLogs(
 
   return requestJson<DockerContainerLogsResponse>(url, { cache: "no-store" });
 }
+
+export async function createDockerCompose(input: {
+  compose_file?: string;
+  service?: string;
+}): Promise<void> {
+  const url = new URL(
+    `/api/docker/compose/up`,
+    window.location.origin
+  );
+  await requestJson<void>(url, {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+}
+export interface CronTask {
+  name: string;
+  schedule: string;
+  command: string;
+}
+
+export interface CronTasksResponse {
+  tasks: CronTask[];
+}
+
+export async function listCronTasks(): Promise<CronTasksResponse> {
+  return requestJson<CronTasksResponse>(`/api/cron`, {
+    cache: "no-store",
+  });
+}
+
+export async function createCronTask(input: {
+  name: string;
+  schedule: string;
+  command: string;
+}): Promise<CronTask> {
+  const url = new URL(`/api/cron`, window.location.origin);
+  return requestJson<CronTask>(url, {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+}
+
+export async function deleteCronTask(name: string): Promise<void> {
+  const url = new URL(`/api/cron/${encodeURIComponent(name)}`, window.location.origin);
+  await requestJson<void>(url, { method: "DELETE" });
+}

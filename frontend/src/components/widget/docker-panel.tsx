@@ -16,6 +16,7 @@ import {
   ContainerDeleteDialog,
   ContainerLogsDialog,
   DockerAction,
+  DockerComposeDialog,
   isContainerActive,
 } from "@/components/ui/docker";
 import { useDockerContainers } from "@/hooks/use-docker-containers";
@@ -31,6 +32,7 @@ export default function DockerPanel() {
   const [deleting, setDeleting] = useState<DockerContainer | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [composeOpen, setComposeOpen] = useState(false);
 
   const runAction = async (container: DockerContainer, action: DockerAction) => {
     setPending({ id: container.id, action });
@@ -83,6 +85,9 @@ export default function DockerPanel() {
               : `${TEXT.docker.count(containers.length)} · ${TEXT.docker.autoRefresh}`}
           </p>
         </div>
+        <Button variant="primary" size="xs" onClick={() => setComposeOpen(true)}>
+          + {TEXT.docker.compose.create}
+        </Button>
         <Button
           variant="secondary"
           size="xs"
@@ -168,6 +173,12 @@ export default function DockerPanel() {
           setDeleteError(null);
           setDeleting(null);
         }}
+      />
+
+      <DockerComposeDialog
+        open={composeOpen}
+        onClose={() => setComposeOpen(false)}
+        onCreated={() => void reload(true)}
       />
     </div>
   );
