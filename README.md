@@ -1,6 +1,6 @@
-# Mini Control Termux
+# Mini HomeLab Control
 
-A self-hosted file management platform that turns Android devices into personal file servers, providing remote access through a web interface and WebDAV.
+Self-hosted file management and administration platform for home labs. Runs on Linux and Android/Termux with web and console access.
 
 ## Overview
 
@@ -12,11 +12,10 @@ Mini Control Termux allows you to manage and access files stored on your Android
 - WebDAV integration.
 - Self-hosted architecture.
 - Web-based interface.
-- Runs on Android using Termux.
+- Runs on Android using Termux or Linux.
 
 ## Tech Stack
 
 - **Backend:** Rust
 - **Frontend:** Next.js
 - **Environment:** Termux
-- **Protocol:** WebDAV
