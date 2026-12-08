@@ -1,6 +1,6 @@
 # Mini HomeLab Control
 
-Mini Control is a self-hosted file management and administration platform for home labs. Originally built for Android/Termux, it now runs on Linux and provides remote access through a web interface, WebDAV, and console-based administration.
+Self-hosted file management and administration platform for home labs. Runs on Linux and Android/Termux with web and console access.
 
 ## Overview
 
