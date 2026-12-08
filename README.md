@@ -12,11 +12,10 @@ Mini Control Termux allows you to manage and access files stored on your Android
 - WebDAV integration.
 - Self-hosted architecture.
 - Web-based interface.
-- Runs on Android using Termux.
+- Runs on Android using Termux or Linux.
 
 ## Tech Stack
 
 - **Backend:** Rust
 - **Frontend:** Next.js
 - **Environment:** Termux
-- **Protocol:** WebDAV
