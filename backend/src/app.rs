@@ -49,6 +49,9 @@ async fn root() -> Json<ServerInfo> {
             "DELETE /api/docker/containers/{id}[?force=true]",
             "GET /api/docker/containers/{id}/logs?tail=200",
             "POST /api/docker/compose/up",
+            "GET /api/cron",
+            "POST /api/cron",
+            "DELETE /api/cron/{name}",
         ],
     })
 }

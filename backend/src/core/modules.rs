@@ -29,6 +29,12 @@ pub fn registered_modules() -> Vec<ModuleInfo> {
             enabled: true,
         },
         ModuleInfo {
+            id: "cron",
+            name: "Cron Tasks",
+            description: "Manage scheduled tasks",
+            enabled: true,
+        },
+        ModuleInfo {
             id: "system",
             name: "System Monitor",
             description: "System information and metrics",

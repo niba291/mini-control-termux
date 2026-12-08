@@ -9,12 +9,14 @@ use tokio::sync::Mutex;
 use crate::{
     config::Config,
     core::{error::AppError, services::ServiceRecord},
+    modules::cron::dto::CronTask,
 };
 
 #[derive(Clone)]
 pub struct AppState {
     config: Arc<Config>,
     services: Arc<Mutex<HashMap<String, ServiceRecord>>>,
+    cron: Arc<Mutex<HashMap<String, CronTask>>>,
 }
 
 impl AppState {
@@ -22,6 +24,7 @@ impl AppState {
         Self {
             config: Arc::new(config),
             services: Arc::new(Mutex::new(HashMap::new())),
+            cron: Arc::new(Mutex::new(HashMap::new())),
         }
     }
 
@@ -43,5 +46,9 @@ impl AppState {
 
     pub fn services(&self) -> &Arc<Mutex<HashMap<String, ServiceRecord>>> {
         &self.services
+    }
+
+    pub fn cron(&self) -> &Arc<Mutex<HashMap<String, CronTask>>> {
+        &self.cron
     }
 }
