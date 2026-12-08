@@ -39,7 +39,7 @@ export function useFileActions({
   const [renameError, setRenameError] = useState<string | null>(null);
   const renameInputRef = useRef<HTMLInputElement>(null);
 
-  const [deleting, setDeleting] = useState<FileEntry | null>(null);
+  const [deleting, setDeleting] = useState<FileEntry[] | null>(null);
 
   useEffect(() => {
     if (creating) folderInputRef.current?.focus();
@@ -172,21 +172,28 @@ export function useFileActions({
     setRenameError(null);
   };
 
-  const openDelete = (entry: FileEntry) => {
-    setDeleting(entry);
+  const openDelete = (entries: FileEntry[]) => {
+    setDeleting(entries);
   };
 
-  const handleDelete = async () => {
-    if (!deleting) return;
+  const handleDelete = async (): Promise<boolean> => {
+    if (!deleting || deleting.length === 0) return false;
+
+    const targets = deleting;
+    setDeleting(null);
+
     try {
-      await deleteFile(deleting.path, deleting.is_dir);
-      setDeleting(null);
+      for (const entry of targets) {
+        await deleteFile(entry.path, entry.is_dir);
+      }
       await reload();
+      return true;
     } catch (err) {
-      setDeleting(null);
       onError(
         err instanceof Error ? err.message : TEXT.error.deleteElement
       );
+      await reload();
+      return false;
     }
   };
 

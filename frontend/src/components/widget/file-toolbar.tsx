@@ -26,6 +26,8 @@ interface FileToolbarProps {
   onShowHiddenChange: (value: boolean) => void;
   typeFilter: FileTypeFilter;
   onTypeFilterChange: (value: FileTypeFilter) => void;
+  selectionMode: boolean;
+  onToggleSelectionMode: () => void;
   onNewFolder: () => void;
   onNewDocument: () => void;
   onUploadFile: () => void;
@@ -41,6 +43,8 @@ export default function FileToolbar({
   onShowHiddenChange,
   typeFilter,
   onTypeFilterChange,
+  selectionMode,
+  onToggleSelectionMode,
   onNewFolder,
   onNewDocument,
   onUploadFile,
@@ -103,6 +107,19 @@ export default function FileToolbar({
       </div>
 
       <div className="hidden items-center gap-2 md:ml-auto md:flex">
+        <Button
+          variant="secondary"
+          size="none"
+          pill
+          active={selectionMode}
+          aria-label={TEXT.files.selectMultiple}
+          aria-pressed={selectionMode}
+          className="h-10 w-10 px-0 text-sm shadow-sm hover:shadow"
+          onClick={onToggleSelectionMode}
+        >
+          <span className="leading-none">☑️</span>
+        </Button>
+
         <ViewModeOptions value={viewMode} onChange={onViewModeChange} />
 
         <ViewOptions
@@ -151,7 +168,20 @@ export default function FileToolbar({
         </div>
       </div>
 
-      <div className="relative md:hidden">
+      <div className="relative flex items-center gap-2 md:hidden">
+        <Button
+          variant="secondary"
+          active={selectionMode}
+          size="none"
+          pill
+          aria-label={TEXT.files.selectMultiple}
+          aria-pressed={selectionMode}
+          className="h-10 w-10 px-0 text-sm shadow-sm"
+          onClick={onToggleSelectionMode}
+        >
+          ☑️
+        </Button>
+
         <Button
           variant="secondary"
           active={filtersActive}

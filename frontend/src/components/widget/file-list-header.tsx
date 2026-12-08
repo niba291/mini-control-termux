@@ -9,7 +9,7 @@ interface FileListHeaderProps {
   total: number;
   loading: boolean;
   onNavigate: (path: string) => void;
-  onDropOnPath: (entry: FileEntry, path: string) => void;
+  onDropOnPath: (entries: FileEntry[], path: string) => void;
 }
 
 export default function FileListHeader({

@@ -11,47 +11,69 @@ interface UseFileMoveOptions {
   onError: (message: string) => void;
 }
 
+export interface MoveResult {
+  moved: FileEntry[];
+  failed: number;
+}
+
 export function useFileMove({ path, reload, onError }: UseFileMoveOptions) {
-  const [clipboard, setClipboard] = useState<FileEntry | null>(null);
+  const [clipboard, setClipboard] = useState<FileEntry[] | null>(null);
 
-  const moveEntryTo = async (
-    source: FileEntry,
+  const moveTo = async (
+    sources: FileEntry[],
     targetDirPath: string
-  ): Promise<boolean> => {
-    if (getParentPath(source.path) === targetDirPath) return false;
-    if (source.is_dir && isSameOrInside(targetDirPath, source.path)) {
-      return false;
+  ): Promise<MoveResult> => {
+    const moved: FileEntry[] = [];
+    let failed = 0;
+
+    for (const source of sources) {
+      if (getParentPath(source.path) === targetDirPath) continue;
+      if (source.is_dir && isSameOrInside(targetDirPath, source.path)) {
+        failed += 1;
+        continue;
+      }
+
+      try {
+        await renameFile(source.path, joinPath(targetDirPath, source.name));
+        moved.push(source);
+      } catch {
+        failed += 1;
+      }
     }
 
-    try {
-      await renameFile(source.path, joinPath(targetDirPath, source.name));
-      await reload();
-      return true;
-    } catch (err) {
-      onError(err instanceof Error ? err.message : TEXT.error.moveElement);
-      return false;
-    }
+    if (moved.length > 0) await reload();
+    if (failed > 0) onError(TEXT.error.moveElement);
+
+    return { moved, failed };
   };
 
-  const handleDropEntry = (source: FileEntry, target: FileEntry) => {
+  const handleDropEntries = (sources: FileEntry[], target: FileEntry) => {
     if (!target.is_dir) return;
-    void moveEntryTo(source, target.path);
+    void moveTo(sources, target.path);
   };
 
-  const handleDropOnPath = (source: FileEntry, targetPath: string) => {
-    void moveEntryTo(source, targetPath);
+  const handleDropOnPath = (sources: FileEntry[], targetPath: string) => {
+    void moveTo(sources, targetPath);
   };
 
   const handlePaste = async () => {
-    if (!clipboard) return;
-    const moved = await moveEntryTo(clipboard, path);
-    if (moved) setClipboard(null);
+    if (!clipboard || clipboard.length === 0) return;
+
+    const { moved, failed } = await moveTo(clipboard, path);
+    if (failed === 0) {
+      setClipboard(null);
+      return;
+    }
+
+    const movedPaths = new Set(moved.map((entry) => entry.path));
+    const remaining = clipboard.filter((entry) => !movedPaths.has(entry.path));
+    setClipboard(remaining.length > 0 ? remaining : null);
   };
 
   return {
     clipboard,
     setClipboard,
-    handleDropEntry,
+    handleDropEntries,
     handleDropOnPath,
     handlePaste,
   };

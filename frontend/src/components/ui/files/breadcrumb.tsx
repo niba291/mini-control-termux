@@ -5,6 +5,7 @@ import { FileEntry } from "@/utils/api";
 import { TEXT } from "@/config/texts";
 import { cn } from "@/utils/cn";
 import { Button } from "@/components/ui/buttons";
+import { getDragEntries } from "@/utils/drag";
 
 interface BreadcrumbItem {
   name: string;
@@ -14,7 +15,7 @@ interface BreadcrumbItem {
 interface BreadcrumbProps {
   items: BreadcrumbItem[];
   onSelect: (path: string) => void;
-  onDropOnPath?: (source: FileEntry, path: string) => void;
+  onDropOnPath?: (entries: FileEntry[], path: string) => void;
 }
 
 export default function Breadcrumb({
@@ -40,13 +41,9 @@ export default function Breadcrumb({
     e.stopPropagation();
     setDropPath(null);
 
-    const raw = e.dataTransfer.getData("application/x-file-entry");
-    if (!raw) return;
-
-    try {
-      const source = JSON.parse(raw) as FileEntry;
-      onDropOnPath?.(source, path);
-    } catch { }
+    const entries = getDragEntries(e.dataTransfer);
+    if (entries.length === 0) return;
+    onDropOnPath?.(entries, path);
   };
 
   const dropClasses = (path: string) =>

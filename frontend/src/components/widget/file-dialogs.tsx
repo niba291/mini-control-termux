@@ -184,20 +184,26 @@ export function RenameDialog({
 }
 
 interface DeleteDialogProps {
-  entry: FileEntry | null;
+  entries: FileEntry[] | null;
   onConfirm: () => void;
   onCancel: () => void;
 }
 
 export function DeleteDialog({
-  entry,
+  entries,
   onConfirm,
   onCancel,
 }: DeleteDialogProps) {
+  const title = !entries || entries.length === 0
+    ? ""
+    : entries.length === 1
+      ? TEXT.modal.confirmDelete(entries[0].name)
+      : TEXT.modal.confirmDeleteMany(entries.length);
+
   return (
     <Dialog
-      open={!!entry}
-      title={entry ? TEXT.modal.confirmDelete(entry.name) : ""}
+      open={!!entries && entries.length > 0}
+      title={title}
       titleClassName="mb-2"
       actions={
         <>

@@ -24,6 +24,8 @@ import FileListHeader from "@/components/widget/file-list-header";
 import FileClipboardBanner from "@/components/widget/file-clipboard-banner";
 import FileContextMenu from "@/components/widget/file-context-menu";
 import FileUploadPanel from "@/components/widget/file-upload-panel";
+import FileSelectionBar from "@/components/widget/file-selection-bar";
+import { useFileSelection } from "@/hooks/use-file-selection";
 import {
   DeleteDialog,
   NameDialog,
@@ -86,9 +88,27 @@ export default function FileList({
     [filteredEntries]
   );
   const {
+    selectionMode,
+    changeSelectionMode,
+    selectedPaths,
+    selectedEntries,
+    lasso,
+    surfaceRef,
+    handleItemClick,
+    handlePointerDown,
+    handlePointerMove,
+    handlePointerUp,
+    shouldSuppressClick,
+    clearSelection,
+  } = useFileSelection({ path, entries });
+  const openEntry = (entry: FileEntry) => {
+    if (entry.is_dir) onNavigate(entry.path);
+    else onFileSelect(entry, navigableMedia);
+  };
+  const {
     clipboard,
     setClipboard,
-    handleDropEntry,
+    handleDropEntries,
     handleDropOnPath,
     handlePaste,
   } = useFileMove({ path, reload, onError: setError });
@@ -175,6 +195,29 @@ export default function FileList({
 
   const breadcrumbs = useMemo(() => buildBreadcrumbs(path), [path]);
 
+  const cutEntries = (targets: FileEntry[]) => {
+    setClipboard(targets);
+    clearSelection();
+  };
+
+  const confirmDelete = async () => {
+    if (await handleDelete()) clearSelection();
+  };
+
+  const dropEntriesOnFolder = (sources: FileEntry[], target: FileEntry) => {
+    if (sources.some((source) => selectedPaths.has(source.path))) {
+      clearSelection();
+    }
+    handleDropEntries(sources, target);
+  };
+
+  const dropOnPath = (sources: FileEntry[], targetPath: string) => {
+    if (sources.some((source) => selectedPaths.has(source.path))) {
+      clearSelection();
+    }
+    handleDropOnPath(sources, targetPath);
+  };
+
   return (
     <div
       className="relative flex flex-col h-full min-h-0"
@@ -199,6 +242,8 @@ export default function FileList({
         onShowHiddenChange={setShowHidden}
         typeFilter={typeFilter}
         onTypeFilterChange={setTypeFilter}
+        selectionMode={selectionMode}
+        onToggleSelectionMode={() => changeSelectionMode(!selectionMode)}
         onNewFolder={openCreate}
         onNewDocument={openCreateDoc}
         onUploadFile={openUploadDialog}
@@ -210,13 +255,22 @@ export default function FileList({
         total={total}
         loading={loading}
         onNavigate={onNavigate}
-        onDropOnPath={handleDropOnPath}
+        onDropOnPath={dropOnPath}
       />
 
-      {clipboard && (
+      {clipboard && clipboard.length > 0 && (
         <FileClipboardBanner
-          name={clipboard.name}
+          entries={clipboard}
           onCancel={() => setClipboard(null)}
+        />
+      )}
+
+      {selectedEntries.length > 0 && (
+        <FileSelectionBar
+          count={selectedEntries.length}
+          onCut={() => cutEntries(selectedEntries)}
+          onDelete={() => handleStartDelete(selectedEntries)}
+          onClear={clearSelection}
         />
       )}
 
@@ -228,13 +282,20 @@ export default function FileList({
           <ErrorState message={error} onRetry={reload} />
         ) : (
           <div
-            className="overflow-hidden"
+            ref={surfaceRef}
+            className={`relative overflow-hidden pb-16 ${lasso ? "select-none" : ""}`}
+            onPointerDown={handlePointerDown}
+            onPointerMove={handlePointerMove}
+            onPointerUp={handlePointerUp}
+            onPointerCancel={handlePointerUp}
             onContextMenu={(event) => {
               event.preventDefault();
               openBackgroundMenu(event.clientX, event.clientY);
             }}
             onClick={(event) => {
+              if (shouldSuppressClick()) return;
               if (event.target === event.currentTarget) {
+                clearSelection();
                 openBackgroundMenu(event.clientX, event.clientY);
               }
             }}
@@ -307,16 +368,32 @@ export default function FileList({
                   key={entry.path}
                   entry={entry}
                   viewMode={viewMode}
-                  onEnter={(item) => onNavigate(item.path)}
-                  onSelect={(selectedEntry) =>
-                    onFileSelect(selectedEntry, navigableMedia)
-                  }
+                  onOpen={openEntry}
+                  onClickEntry={(item, event) => {
+                    if (handleItemClick(item, event)) return;
+                    openEntry(item);
+                  }}
                   onRequestMenu={openEntryMenu}
-                  onDropEntry={handleDropEntry}
-                  isCut={clipboard?.path === entry.path}
+                  onDropEntries={dropEntriesOnFolder}
+                  isCut={clipboard?.some((item) => item.path === entry.path)}
+                  isSelected={selectedPaths.has(entry.path)}
+                  selectionMode={selectionMode}
+                  selectedEntries={selectedEntries}
                 />
               ))}
             </div>
+
+            {lasso && (
+              <div
+                className="pointer-events-none absolute z-30 border border-primary bg-primary/10"
+                style={{
+                  left: lasso.left,
+                  top: lasso.top,
+                  width: lasso.width,
+                  height: lasso.height,
+                }}
+              />
+            )}
 
             {loadingMore && (
               <div role="status" aria-live="polite">
@@ -386,8 +463,10 @@ export default function FileList({
       />
 
       <DeleteDialog
-        entry={deleting}
-        onConfirm={handleDelete}
+        entries={deleting}
+        onConfirm={() => {
+          void confirmDelete();
+        }}
         onCancel={handleCancelDelete}
       />
 
@@ -401,10 +480,13 @@ export default function FileList({
       <FileContextMenu
         menu={menu}
         clipboard={clipboard}
-        onCut={setClipboard}
+        selectedEntries={selectedEntries}
+        onCut={cutEntries}
         onRename={handleStartRename}
         onDelete={handleStartDelete}
-        onPaste={handlePaste}
+        onPaste={() => {
+          void handlePaste();
+        }}
         onNewFolder={openCreate}
         onNewDocument={openCreateDoc}
         onUploadFile={openUploadDialog}

@@ -7,10 +7,11 @@ import { ContextMenuState } from "@/hooks/use-context-menu";
 
 interface FileContextMenuProps {
   menu: ContextMenuState<FileEntry> | null;
-  clipboard: FileEntry | null;
-  onCut: (entry: FileEntry) => void;
+  clipboard: FileEntry[] | null;
+  selectedEntries: FileEntry[];
+  onCut: (entries: FileEntry[]) => void;
   onRename: (entry: FileEntry) => void;
-  onDelete: (entry: FileEntry) => void;
+  onDelete: (entries: FileEntry[]) => void;
   onPaste: () => void;
   onNewFolder: () => void;
   onNewDocument: () => void;
@@ -22,6 +23,7 @@ interface FileContextMenuProps {
 export default function FileContextMenu({
   menu,
   clipboard,
+  selectedEntries,
   onCut,
   onRename,
   onDelete,
@@ -35,40 +37,58 @@ export default function FileContextMenu({
   if (!menu) return null;
 
   const entry = menu.entry;
+  const targets = entry
+    ? selectedEntries.length > 1 &&
+      selectedEntries.some((item) => item.path === entry.path)
+      ? selectedEntries
+      : [entry]
+    : [];
+  const multiple = targets.length > 1;
 
   const items: MenuItem[] = entry
     ? [
-        ...(entry.is_dir
-          ? []
-          : [
+        ...(!entry.is_dir && !multiple
+          ? [
               {
                 label: TEXT.action.download,
                 icon: "⬇️",
                 onClick: () => downloadFile(entry.path, entry.name),
               },
-            ]),
+            ]
+          : []),
         {
-          label: TEXT.action.cut,
+          label: multiple
+            ? TEXT.action.cutMany(targets.length)
+            : TEXT.action.cut,
           icon: "✂️",
-          onClick: () => onCut(entry),
+          onClick: () => onCut(targets),
         },
+        ...(!multiple
+          ? [
+              {
+                label: TEXT.action.rename,
+                icon: "✏️",
+                onClick: () => onRename(entry),
+              },
+            ]
+          : []),
         {
-          label: TEXT.action.rename,
-          icon: "✏️",
-          onClick: () => onRename(entry),
-        },
-        {
-          label: TEXT.action.delete,
+          label: multiple
+            ? TEXT.action.deleteMany(targets.length)
+            : TEXT.action.delete,
           icon: "🗑️",
           danger: true,
-          onClick: () => onDelete(entry),
+          onClick: () => onDelete(targets),
         },
       ]
     : [
-        ...(clipboard
+        ...(clipboard && clipboard.length > 0
           ? [
               {
-                label: TEXT.files.pasteName(clipboard.name),
+                label:
+                  clipboard.length === 1
+                    ? TEXT.files.pasteName(clipboard[0].name)
+                    : TEXT.files.pasteCount(clipboard.length),
                 icon: "📋",
                 onClick: onPaste,
               },

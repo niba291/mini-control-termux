@@ -6,24 +6,31 @@ import { formatBytes, formatDate } from "@/utils/media";
 import { Button } from "@/components/ui/buttons";
 import { MediaThumbnail } from "@/components/ui/media";
 import { cn } from "@/utils/cn";
+import { getDragEntries, setDragEntries } from "@/utils/drag";
 
 interface FileItemProps {
   entry: FileEntry;
-  onEnter?: (entry: FileEntry) => void;
-  onSelect?: (entry: FileEntry) => void;
+  onOpen?: (entry: FileEntry) => void;
+  onClickEntry?: (entry: FileEntry, event: React.MouseEvent) => void;
   onRequestMenu?: (entry: FileEntry, x: number, y: number) => void;
-  onDropEntry?: (source: FileEntry, target: FileEntry) => void;
+  onDropEntries?: (entries: FileEntry[], target: FileEntry) => void;
   isCut?: boolean;
+  isSelected?: boolean;
+  selectionMode?: boolean;
+  selectedEntries?: FileEntry[];
   viewMode?: "list" | "grid";
 }
 
 export default function FileItem({
   entry,
-  onEnter,
-  onSelect,
+  onOpen,
+  onClickEntry,
   onRequestMenu,
-  onDropEntry,
+  onDropEntries,
   isCut = false,
+  isSelected = false,
+  selectionMode = false,
+  selectedEntries = [],
   viewMode = "list",
 }: FileItemProps) {
   const isDir = entry.is_dir;
@@ -32,11 +39,13 @@ export default function FileItem({
 
   const handleClick = (e: React.MouseEvent) => {
     e.stopPropagation();
-    if (isDir) {
-      onEnter?.(entry);
-    } else {
-      onSelect?.(entry);
-    }
+    onClickEntry?.(entry, e);
+  };
+
+  const handleDoubleClick = (e: React.MouseEvent) => {
+    if (!selectionMode) return;
+    e.stopPropagation();
+    onOpen?.(entry);
   };
 
   const handleContextMenu = (e: React.MouseEvent) => {
@@ -53,8 +62,10 @@ export default function FileItem({
   };
 
   const handleDragStart = (e: React.DragEvent) => {
-    e.dataTransfer.setData("application/x-file-entry", JSON.stringify(entry));
-    e.dataTransfer.effectAllowed = "move";
+    setDragEntries(
+      e.dataTransfer,
+      isSelected && selectedEntries.length > 0 ? selectedEntries : [entry]
+    );
     setIsDragging(true);
   };
 
@@ -81,19 +92,17 @@ export default function FileItem({
     e.stopPropagation();
     setIsDropTarget(false);
 
-    const raw = e.dataTransfer.getData("application/x-file-entry");
-    if (!raw) return;
-
-    try {
-      const source = JSON.parse(raw) as FileEntry;
-      if (source.path === entry.path) return;
-      onDropEntry?.(source, entry);
-    } catch { }
+    const entries = getDragEntries(e.dataTransfer).filter(
+      (source) => source.path !== entry.path
+    );
+    if (entries.length === 0) return;
+    onDropEntries?.(entries, entry);
   };
 
   return (
     <div
       draggable
+      data-file-path={entry.path}
       onDragStart={handleDragStart}
       onDragEnd={handleDragEnd}
       onDragOver={handleDragOver}
@@ -103,21 +112,26 @@ export default function FileItem({
         viewMode === "list"
           ? "grid grid-cols-[1fr_40px] md:grid-cols-[1fr_110px_190px_40px] gap-3 md:gap-4 px-4 py-2.5 items-center border-b border-border-subtle hover:bg-surface-hover cursor-pointer transition-colors group"
           : "relative flex min-w-0 flex-col gap-2 rounded-md border border-border-subtle p-2.5 hover:bg-surface-hover cursor-pointer transition-colors group",
+        isSelected &&
+          (viewMode === "list"
+            ? "bg-primary-soft"
+            : "bg-primary-soft ring-2 ring-inset ring-primary-border"),
         (isDragging || isCut) && "opacity-50",
         isDropTarget && "ring-2 ring-inset ring-primary bg-primary-soft"
       )}
       onClick={handleClick}
+      onDoubleClick={handleDoubleClick}
       onContextMenu={handleContextMenu}
       onKeyDown={(e) => {
         if (e.key === "Enter") {
           e.preventDefault();
-          if (isDir) onEnter?.(entry);
-          else onSelect?.(entry);
+          onOpen?.(entry);
         }
       }}
       role="button"
       tabIndex={0}
       aria-label={entry.name}
+      aria-pressed={selectionMode ? isSelected : undefined}
     >
       {viewMode === "list" ? (
         <>
