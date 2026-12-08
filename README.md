@@ -1,6 +1,6 @@
-# Mini Control Termux
+# Mini HomeLab Control
 
-A self-hosted file management platform that turns Android devices into personal file servers, providing remote access through a web interface and WebDAV.
+Mini Control is a self-hosted file management and administration platform for home labs. Originally built for Android/Termux, it now runs on Linux and provides remote access through a web interface, WebDAV, and console-based administration.
 
 ## Overview
 
