@@ -23,6 +23,12 @@ pub fn registered_modules() -> Vec<ModuleInfo> {
             enabled: true,
         },
         ModuleInfo {
+            id: "docker",
+            name: "Docker Containers",
+            description: "Manage Docker containers",
+            enabled: true,
+        },
+        ModuleInfo {
             id: "system",
             name: "System Monitor",
             description: "System information and metrics",

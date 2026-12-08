@@ -42,6 +42,9 @@ async fn root() -> Json<ServerInfo> {
             "GET /api/services/{name}/logs/stream (SSE)",
             "DELETE /api/services/{name}/logs",
             "DELETE /api/services/{name}",
+            "GET /api/docker/containers",
+            "GET /api/docker/containers/{name}/logs?tail=200",
+            "POST /api/docker/containers",
         ],
     })
 }

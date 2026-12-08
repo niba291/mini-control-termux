@@ -7,6 +7,7 @@ use axum::{
 
 use serde::Serialize;
 
+pub mod docker;
 pub mod files;
 pub mod health;
 pub mod services;
@@ -30,6 +31,7 @@ async fn list_modules() -> Json<ModulesResponse> {
 
 pub fn router() -> Router<AppState> {
     Router::new()
+        .nest("/docker", docker::routes::router())
         .nest("/health", health::routes::router())
         .nest("/files", files::routes::router())
         .nest("/system", system::routes::router())
