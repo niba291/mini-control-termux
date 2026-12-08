@@ -40,6 +40,24 @@ export default function Sidebar({
         )
       )
     : null;
+  const batteryCapacity = info?.battery?.capacity_percent ?? null;
+  const batteryStatus = info?.battery?.status?.toLowerCase() ?? "";
+  const batteryStatusLabel =
+    batteryStatus === "charging"
+      ? TEXT.sidebar.batteryCharging
+      : batteryStatus === "discharging"
+        ? TEXT.sidebar.batteryDischarging
+        : batteryStatus === "full"
+          ? TEXT.sidebar.batteryFull
+          : batteryStatus === "not charging"
+            ? TEXT.sidebar.batteryNotCharging
+            : TEXT.sidebar.batteryUnknown;
+  const batteryBar =
+    batteryCapacity !== null && batteryCapacity <= 15
+      ? "bg-danger-solid"
+      : batteryCapacity !== null && batteryCapacity <= 35
+        ? "bg-warning"
+        : "bg-primary-solid";
 
   return (
     <aside className="hidden md:flex w-60 shrink-0 flex-col bg-sidebar border-r border-border">
@@ -118,6 +136,31 @@ export default function Sidebar({
                   <div
                     className="h-full rounded-full bg-primary-solid"
                     style={{ width: `${memoryUsage}%` }}
+                  />
+                </div>
+              </div>
+            )}
+
+            {info.battery && batteryCapacity !== null && (
+              <div>
+                <div className="mb-1 flex items-center justify-between gap-2 text-muted">
+                  <span>{TEXT.sidebar.battery}</span>
+                  <span>
+                    {batteryCapacity}% · {batteryStatusLabel}
+                  </span>
+                </div>
+                <div
+                  className="h-1.5 overflow-hidden rounded-full bg-surface-active"
+                  role="progressbar"
+                  aria-label={TEXT.sidebar.battery}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={batteryCapacity}
+                  aria-valuetext={`${batteryCapacity}% · ${batteryStatusLabel}`}
+                >
+                  <div
+                    className={`h-full rounded-full ${batteryBar}`}
+                    style={{ width: `${batteryCapacity}%` }}
                   />
                 </div>
               </div>
