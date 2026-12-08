@@ -14,6 +14,7 @@ pub enum AppError {
     Forbidden(String),
     Conflict(String),
     MethodNotAllowed(String),
+    Unavailable(String),
     #[allow(dead_code)]
     Internal(String),
 }
@@ -32,6 +33,7 @@ impl AppError {
             AppError::Forbidden(message) => (StatusCode::FORBIDDEN, "forbidden", message),
             AppError::Conflict(message) => (StatusCode::CONFLICT, "conflict", message),
             AppError::MethodNotAllowed(message) => (StatusCode::METHOD_NOT_ALLOWED, "method_not_allowed", message),
+            AppError::Unavailable(message) => (StatusCode::SERVICE_UNAVAILABLE, "service_unavailable", message),
             AppError::Internal(detail) => {
                 error!("internal error: {detail}");
                 (
@@ -59,6 +61,7 @@ impl std::fmt::Display for AppError {
             | AppError::Forbidden(message)
             | AppError::Conflict(message)
             | AppError::MethodNotAllowed(message)
+            | AppError::Unavailable(message)
             | AppError::Internal(message) => f.write_str(message),
         }
     }
