@@ -53,3 +53,28 @@ fn read_process(pid: u32) -> Option<ProcessSnapshot> {
         cmdline,
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{collect, read_process};
+
+    #[test]
+    fn collect_returns_processes_sorted_by_pid() {
+        let processes = collect();
+
+        let mut previous_pid: Option<u32> = None;
+        for process in processes {
+            assert!(previous_pid.map_or(true, |pid| pid < process.pid));
+            previous_pid = Some(process.pid);
+        }
+    }
+
+    #[test]
+    fn read_process_returns_kernel_init() {
+        let process = read_process(1).expect("process 1 should be readable");
+
+        assert_eq!(process.pid, 1);
+        assert!(!process.name.is_empty());
+        assert!(!process.cmdline.is_empty());
+    }
+}
