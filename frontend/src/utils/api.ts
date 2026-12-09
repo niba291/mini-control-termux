@@ -80,6 +80,19 @@ export interface DockerContainerLogsResponse {
   logs: string;
 }
 
+export interface ProcessInfo {
+  pid: number;
+  ppid: number;
+  name: string;
+  state: string;
+  cmdline: string;
+}
+
+export interface ProcessesResponse {
+  count: number;
+  processes: ProcessInfo[];
+}
+
 function readApiError(text: string): string {
   if (!text) return "";
 
@@ -395,4 +408,10 @@ export async function createCronTask(input: {
 export async function deleteCronTask(name: string): Promise<void> {
   const url = new URL(`/api/cron/${encodeURIComponent(name)}`, window.location.origin);
   await requestJson<void>(url, { method: "DELETE" });
+}
+
+export async function listProcesses(): Promise<ProcessesResponse> {
+  return requestJson<ProcessesResponse>(`/api/system/processes`, {
+    cache: "no-store",
+  });
 }

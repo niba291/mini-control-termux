@@ -7,14 +7,13 @@ import SectionLabel from "@/components/ui/section-label";
 import { useSystemInfo } from "@/hooks/use-system-info";
 import { useSettings } from "@/hooks/use-settings";
 import { formatBytes } from "@/utils/media";
+import { MainView } from "@/config/views";
 
 interface SidebarProps {
   currentPath: string;
   onNavigate: (path: string) => void;
-  dockerOpen: boolean;
-  onOpenDocker: () => void;
-  cronOpen: boolean;
-  onOpenCron: () => void;
+  view: MainView;
+  onOpenView: (view: MainView) => void;
   terminalOpen: boolean;
   onToggleTerminal: () => void;
 }
@@ -22,10 +21,8 @@ interface SidebarProps {
 export default function Sidebar({
   currentPath,
   onNavigate,
-  dockerOpen,
-  onOpenDocker,
-  cronOpen,
-  onOpenCron,
+  view,
+  onOpenView,
   terminalOpen,
   onToggleTerminal,
 }: SidebarProps) {
@@ -79,7 +76,7 @@ export default function Sidebar({
         <ListItem
           size="lg"
           pill
-          active={atRoot && !dockerOpen}
+          active={atRoot && view === "files"}
           activeVariant="primary"
           leading={<span className="text-base leading-none">🗂️</span>}
           onClick={() => onNavigate(ENV.initialPath)}
@@ -90,12 +87,23 @@ export default function Sidebar({
         <ListItem
           size="lg"
           pill
-          active={dockerOpen}
+          active={view === "docker"}
           activeVariant="neutral"
           leading={<span className="text-base leading-none">🐳</span>}
-          onClick={onOpenDocker}
+          onClick={() => onOpenView("docker")}
         >
           {TEXT.docker.title}
+        </ListItem>
+
+        <ListItem
+          size="lg"
+          pill
+          active={view === "processes"}
+          activeVariant="neutral"
+          leading={<span className="text-base leading-none">📋</span>}
+          onClick={() => onOpenView("processes")}
+        >
+          {TEXT.processes.title}
         </ListItem>
 
         <ListItem
@@ -112,10 +120,10 @@ export default function Sidebar({
         <ListItem
           size="lg"
           pill
-          active={cronOpen}
+          active={view === "cron"}
           activeVariant="neutral"
           leading={<span className="text-base leading-none">🕒</span>}
-          onClick={onOpenCron}
+          onClick={() => onOpenView("cron")}
         >
           {TEXT.cron.title}
         </ListItem>
