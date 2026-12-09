@@ -1,28 +1,25 @@
 "use client";
 
+import { useRef, useState } from "react";
 import { FileEntry } from "@/utils/api";
 import { getFileIcon, getMediaType } from "@/utils/media";
-import { useMediaThumbnail } from "@/hooks/use-media-thumbnail";
 
 interface MediaThumbnailProps {
   entry: FileEntry;
   size?: "list" | "grid";
 }
 
-function getContentUrl(path: string) {
-  const url = new URL(`/api/files/content`, window.location.origin);
-  url.searchParams.set("path", path);
-  return url.toString();
-}
-
 export default function MediaThumbnail({
   entry,
   size = "list",
 }: MediaThumbnailProps) {
-  const type = entry.is_dir ? "none" : getMediaType(entry.name);
-  const contentUrl = getContentUrl(entry.path);
-  const { containerRef, isMedia, source, showThumbnail, handleImageError } =
-    useMediaThumbnail({ type, contentUrl });
+  const containerRef = useRef<HTMLSpanElement>(null);
+  const [failedPath, setFailedPath] = useState<string | null>(null);
+
+  const isSvg = entry.name.toLowerCase().endsWith(".svg");
+  const type = entry.is_dir || isSvg ? "none" : getMediaType(entry.name);
+  const isMedia = type === "image" || type === "video" || type === "pdf";
+  const failed = failedPath === entry.path;
 
   const icon = (
     <span className="text-lg leading-none select-none">
@@ -53,20 +50,23 @@ export default function MediaThumbnail({
           : "relative flex h-11 w-14 shrink-0 items-center justify-center overflow-hidden rounded-sm bg-surface-active"
       }
     >
-      {showThumbnail && source ? (
+      {failed ? (
+        icon
+      ) : (
         <>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src={source}
+            src={`/api/files/thumbnail/${type}?path=${encodeURIComponent(entry.path)}`}
+            loading="lazy"
+            decoding="async"
             alt=""
             draggable={false}
-            loading={type === "image" ? "lazy" : undefined}
             className={
               type === "pdf"
                 ? "h-full w-full object-cover object-top"
                 : "h-full w-full object-cover"
             }
-            onError={handleImageError}
+            onError={() => setFailedPath(entry.path)}
           />
           {type === "video" && (
             <span className="absolute inset-0 flex items-center justify-center bg-black/20 text-xs text-white">
@@ -74,8 +74,6 @@ export default function MediaThumbnail({
             </span>
           )}
         </>
-      ) : (
-        icon
       )}
     </span>
   );
