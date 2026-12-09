@@ -63,6 +63,7 @@ export function useFileSelection({ path, entries }: UseFileSelectionOptions) {
   }, [path]);
 
   const clearSelection = useCallback(() => {
+    setSelectionMode(false);
     setSelectedPaths(new Set());
     anchorRef.current = null;
   }, []);
@@ -74,7 +75,6 @@ export function useFileSelection({ path, entries }: UseFileSelectionOptions) {
       if (event.key !== "Escape") return;
       if (document.querySelector('[role="dialog"]')) return;
       clearSelection();
-      setSelectionMode(false);
     };
 
     window.addEventListener("keydown", handleKeyDown);
@@ -83,7 +83,6 @@ export function useFileSelection({ path, entries }: UseFileSelectionOptions) {
 
   const changeSelectionMode = useCallback(
     (enabled: boolean) => {
-      setSelectionMode(enabled);
       if (!enabled) clearSelection();
     },
     [clearSelection]
@@ -213,8 +212,9 @@ export function useFileSelection({ path, entries }: UseFileSelectionOptions) {
           }
         });
       setSelectedPaths(next);
+      setSelectionMode(entries.length > 0);
     },
-    []
+    [entries]
   );
 
   const handlePointerUp = useCallback(
