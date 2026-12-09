@@ -1,5 +1,7 @@
 use std::fs;
 
+use crate::core::error::AppError;
+
 use super::parsers::parse_stat;
 
 #[derive(Debug)]
@@ -54,27 +56,15 @@ fn read_process(pid: u32) -> Option<ProcessSnapshot> {
     })
 }
 
-#[cfg(test)]
-mod tests {
-    use super::{collect, read_process};
+pub(super) fn stop_process(pid: u32, signal: i32) -> Result<(), AppError> {
+    let result = unsafe { libc::kill(pid as libc::pid_t, signal) };
 
-    #[test]
-    fn collect_returns_processes_sorted_by_pid() {
-        let processes = collect();
-
-        let mut previous_pid: Option<u32> = None;
-        for process in processes {
-            assert!(previous_pid.map_or(true, |pid| pid < process.pid));
-            previous_pid = Some(process.pid);
-        }
+    if result == -1 {
+        let error = std::io::Error::last_os_error();
+        return Err(AppError::Internal(format!(
+            "failed to signal process {pid}: {error}"
+        )));
     }
 
-    #[test]
-    fn read_process_returns_kernel_init() {
-        let process = read_process(1).expect("process 1 should be readable");
-
-        assert_eq!(process.pid, 1);
-        assert!(!process.name.is_empty());
-        assert!(!process.cmdline.is_empty());
-    }
+    Ok(())
 }

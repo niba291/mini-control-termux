@@ -1,9 +1,9 @@
-use axum::{extract::State, routing::get, Json, Router};
+use axum::{extract::Path, extract::State, routing::{get, post}, Json, Router};
 
 use crate::{core::error::AppError, state::AppState};
 
 use super::{
-    dto::{ProcessInfo, ProcessesResponse, SystemInfo},
+    dto::{ProcessActionResponse, ProcessInfo, ProcessesResponse, SystemInfo},
     info, processes,
 };
 
@@ -15,6 +15,26 @@ async fn list_processes() -> Result<Json<ProcessesResponse>, AppError> {
     Ok(Json(ProcessesResponse {
         count: processes.len(),
         processes: processes.into_iter().map(ProcessInfo::from).collect(),
+    }))
+}
+
+async fn stop_process(
+    Path(pid): Path<u32>,
+) -> Result<Json<ProcessActionResponse>, AppError> {
+    processes::stop_process(pid, libc::SIGTERM)?;
+
+    Ok(Json(ProcessActionResponse {
+        pid,
+        action: "stopped",
+    }))
+}
+
+async fn kill_process(Path(pid): Path<u32>) -> Result<Json<ProcessActionResponse>, AppError> {
+    processes::stop_process(pid, libc::SIGKILL)?;
+
+    Ok(Json(ProcessActionResponse {
+        pid,
+        action: "killed",
     }))
 }
 
@@ -30,5 +50,7 @@ async fn system_info(State(state): State<AppState>) -> Result<Json<SystemInfo>, 
 pub fn router() -> Router<AppState> {
     Router::new()
         .route("/processes", get(list_processes))
+        .route("/processes/{pid}/stop", post(stop_process))
+        .route("/processes/{pid}/kill", post(kill_process))
         .route("/info", get(system_info))
 }

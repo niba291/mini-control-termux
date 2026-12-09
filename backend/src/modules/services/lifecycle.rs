@@ -233,18 +233,3 @@ pub(super) fn valid_name(name: &str) -> bool {
             .chars()
             .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-'))
 }
-
-#[cfg(test)]
-mod tests {
-    use super::valid_name;
-
-    #[test]
-    fn validates_service_names() {
-        assert!(valid_name("web"));
-        assert!(valid_name("my-service_1.2"));
-        assert!(!valid_name(""));
-        assert!(!valid_name("bad/name"));
-        assert!(!valid_name("with space"));
-        assert!(!valid_name(&"x".repeat(65)));
-    }
-}

@@ -33,6 +33,12 @@ pub(super) struct ProcessesResponse {
     pub(super) processes: Vec<ProcessInfo>,
 }
 
+#[derive(Debug, Serialize)]
+pub(super) struct ProcessActionResponse {
+    pub(super) pid: u32,
+    pub(super) action: &'static str,
+}
+
 #[derive(Serialize)]
 pub(super) struct MemoryInfo {
     pub(super) total_bytes: u64,
