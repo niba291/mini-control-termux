@@ -3,6 +3,7 @@
 import { ProcessInfo } from "@/utils/api";
 import { TEXT } from "@/config/texts";
 import { cn } from "@/utils/cn";
+import { Button } from "@/components/ui/buttons";
 import { Dot } from "@/components/ui/feedback";
 import {
   processStateLabel,
@@ -10,13 +11,19 @@ import {
 } from "@/components/ui/processes/process-state";
 
 export const PROCESS_GRID_COLUMNS =
-  "grid-cols-[4rem_minmax(0,1fr)_auto] gap-x-2 md:grid-cols-[4.5rem_minmax(0,12rem)_8rem_4.5rem_minmax(0,1fr)] md:gap-x-3";
+  "grid-cols-[4rem_minmax(0,1fr)_auto_auto] gap-x-2 md:grid-cols-[4.5rem_minmax(0,12rem)_8rem_4.5rem_minmax(0,1fr)_5.5rem] md:gap-x-3";
 
 interface ProcessRowProps {
   process: ProcessInfo;
+  busy: boolean;
+  onDelete: (process: ProcessInfo) => void;
 }
 
-export default function ProcessRow({ process }: ProcessRowProps) {
+export default function ProcessRow({
+  process,
+  busy,
+  onDelete,
+}: ProcessRowProps) {
   const stateLabel = processStateLabel(process.state);
 
   return (
@@ -52,11 +59,24 @@ export default function ProcessRow({ process }: ProcessRowProps) {
         {process.ppid}
       </span>
       <span
-        className="col-span-3 min-w-0 truncate font-mono text-[11px] text-muted md:col-span-1"
+        className="col-span-4 min-w-0 truncate font-mono text-[11px] text-muted md:col-span-1"
         title={process.cmdline}
       >
         {process.cmdline}
       </span>
+      <Button
+        variant="dangerGhost"
+        size="xs"
+        className="col-start-4 row-start-1 justify-self-end md:col-start-6"
+        disabled={busy || process.pid === 1}
+        title={
+          process.pid === 1 ? TEXT.processes.protectedProcess : undefined
+        }
+        aria-label={`${TEXT.processes.actions.delete} ${process.name} (PID ${process.pid})`}
+        onClick={() => onDelete(process)}
+      >
+        {TEXT.processes.actions.delete}
+      </Button>
     </article>
   );
 }

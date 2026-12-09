@@ -93,6 +93,11 @@ export interface ProcessesResponse {
   processes: ProcessInfo[];
 }
 
+export interface ProcessActionResponse {
+  pid: number;
+  action: string;
+}
+
 function readApiError(text: string): string {
   if (!text) return "";
 
@@ -414,4 +419,23 @@ export async function listProcesses(): Promise<ProcessesResponse> {
   return requestJson<ProcessesResponse>(`/api/system/processes`, {
     cache: "no-store",
   });
+}
+
+async function processAction(
+  pid: number,
+  action: "stop" | "kill"
+): Promise<ProcessActionResponse> {
+  const url = new URL(
+    `/api/system/processes/${pid}/${action}`,
+    window.location.origin
+  );
+  return requestJson<ProcessActionResponse>(url, { method: "POST" });
+}
+
+export async function stopProcess(pid: number): Promise<void> {
+  await processAction(pid, "stop");
+}
+
+export async function killProcess(pid: number): Promise<void> {
+  await processAction(pid, "kill");
 }

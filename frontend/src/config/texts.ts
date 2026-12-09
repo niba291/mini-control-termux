@@ -166,12 +166,28 @@ export const TEXT = {
     searchPlaceholder: "Buscar por nombre, PID o comando",
     empty: "No hay procesos",
     noResults: (search: string) => `Sin resultados para "${search}"`,
+    actions: {
+      delete: "Eliminar",
+      stop: "Detener",
+      kill: "Forzar cierre",
+      stopping: "Deteniendo…",
+      killing: "Forzando…",
+    },
+    deleteTitle: (name: string, pid: number) =>
+      `¿Eliminar "${name}" (PID ${pid})?`,
+    deleteWarning: "Se enviará una señal al proceso para que termine.",
+    deleteHint:
+      "Detener intenta un cierre ordenado (SIGTERM). Forzar cierre lo termina de inmediato (SIGKILL).",
+    deleteCritical:
+      "Si el proceso es crítico, el sistema o el servidor pueden dejar de responder.",
+    protectedProcess: "No se puede detener el proceso inicial",
     columns: {
       pid: "PID",
       name: "Nombre",
       state: "Estado",
       ppid: "PPID",
       command: "Comando",
+      actions: "Acciones",
     },
     states: {
       running: "en ejecución",
@@ -187,6 +203,8 @@ export const TEXT = {
     },
     errors: {
       load: "Error al cargar los procesos",
+      stop: "Error al detener el proceso",
+      kill: "Error al forzar el proceso",
     },
   },
   cron: {

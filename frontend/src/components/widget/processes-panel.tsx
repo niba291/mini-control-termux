@@ -1,6 +1,11 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import {
+  killProcess,
+  ProcessInfo,
+  stopProcess,
+} from "@/utils/api";
 import { TEXT } from "@/config/texts";
 import { cn } from "@/utils/cn";
 import { Button } from "@/components/ui/buttons";
@@ -8,6 +13,8 @@ import { EmptyState, ErrorState } from "@/components/ui/feedback";
 import { Input } from "@/components/ui/inputs";
 import {
   PROCESS_GRID_COLUMNS,
+  ProcessAction,
+  ProcessActionDialog,
   ProcessRow,
 } from "@/components/ui/processes";
 import { useProcesses } from "@/hooks/use-processes";
@@ -15,6 +22,34 @@ import { useProcesses } from "@/hooks/use-processes";
 export default function ProcessesPanel() {
   const { processes, loading, error, reload } = useProcesses();
   const [search, setSearch] = useState("");
+  const [deleting, setDeleting] = useState<ProcessInfo | null>(null);
+  const [action, setAction] = useState<ProcessAction | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+
+  const runAction = async (next: ProcessAction) => {
+    if (!deleting) return;
+
+    setAction(next);
+    setActionError(null);
+
+    try {
+      if (next === "stop") await stopProcess(deleting.pid);
+      else await killProcess(deleting.pid);
+
+      setDeleting(null);
+      await reload(true);
+    } catch (err) {
+      setActionError(
+        err instanceof Error
+          ? err.message
+          : next === "stop"
+            ? TEXT.processes.errors.stop
+            : TEXT.processes.errors.kill
+      );
+    } finally {
+      setAction(null);
+    }
+  };
 
   const query = search.trim().toLowerCase();
   const pidQuery = /^\d+$/.test(query) ? query : null;
@@ -101,6 +136,7 @@ export default function ProcessesPanel() {
               <span>{TEXT.processes.columns.state}</span>
               <span>{TEXT.processes.columns.ppid}</span>
               <span>{TEXT.processes.columns.command}</span>
+              <span>{TEXT.processes.columns.actions}</span>
             </div>
             {filtered.length === 0 ? (
               <EmptyState size="sm">
@@ -108,12 +144,31 @@ export default function ProcessesPanel() {
               </EmptyState>
             ) : (
               filtered.map((process) => (
-                <ProcessRow key={process.pid} process={process} />
+                <ProcessRow
+                  key={process.pid}
+                  process={process}
+                  busy={action !== null && deleting?.pid === process.pid}
+                  onDelete={(selected) => {
+                    setActionError(null);
+                    setDeleting(selected);
+                  }}
+                />
               ))
             )}
           </div>
         )}
       </div>
+
+      <ProcessActionDialog
+        process={deleting}
+        busy={action}
+        error={actionError}
+        onAction={(next) => void runAction(next)}
+        onCancel={() => {
+          setActionError(null);
+          setDeleting(null);
+        }}
+      />
     </div>
   );
 }
