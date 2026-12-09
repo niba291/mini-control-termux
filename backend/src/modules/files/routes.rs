@@ -22,7 +22,7 @@ use super::{
     list::{self, Pagination, Sort},
     mkdir,
     range::{self, RangeSelection},
-    rename, upload,
+    rename, thumbnail, upload,
 };
 
 fn require_query<'a>(value: Option<&'a str>, name: &str) -> Result<&'a str, AppError> {
@@ -255,10 +255,53 @@ async fn delete_entry(
     }))
 }
 
+async fn serve_thumbnail(
+    state: &AppState,
+    kind: &str,
+    query: &PathQuery,
+    headers: &HeaderMap,
+) -> Result<Response, AppError> {
+    let path = require_query(query.path.as_deref(), "path")?;
+    let real = state.resolve_visible_path(path)?;
+    let item = thumbnail::generate(state, kind, &real).await?;
+    let if_none_match = headers
+        .get(header::IF_NONE_MATCH)
+        .and_then(|value| value.to_str().ok())
+        .map(|value| value.to_string());
+    thumbnail::response(&item, if_none_match.as_deref())
+}
+
+async fn thumbnail_video(
+    State(state): State<AppState>,
+    Query(query): Query<PathQuery>,
+    headers: HeaderMap,
+) -> Result<Response, AppError> {
+    serve_thumbnail(&state, "video", &query, &headers).await
+}
+
+async fn thumbnail_image(
+    State(state): State<AppState>,
+    Query(query): Query<PathQuery>,
+    headers: HeaderMap,
+) -> Result<Response, AppError> {
+    serve_thumbnail(&state, "image", &query, &headers).await
+}
+
+async fn thumbnail_pdf(
+    State(state): State<AppState>,
+    Query(query): Query<PathQuery>,
+    headers: HeaderMap,
+) -> Result<Response, AppError> {
+    serve_thumbnail(&state, "pdf", &query, &headers).await
+}
+
 pub fn router() -> Router<AppState> {
     Router::new()
         .route("/", get(list_dir).delete(delete_entry))
         .route("/content", get(download_file).put(upload_file))
         .route("/mkdir", post(make_dir))
         .route("/rename", post(rename_entry))
+        .route("/thumbnail/video", get(thumbnail_video))
+        .route("/thumbnail/image", get(thumbnail_image))
+        .route("/thumbnail/pdf", get(thumbnail_pdf))
 }

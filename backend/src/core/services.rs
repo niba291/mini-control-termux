@@ -111,3 +111,40 @@ pub enum ServiceStatus {
     Exited { code: Option<i32> },
     Failed { error: String },
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{LogBuffer, LogStream};
+
+    #[test]
+    fn clear_empties_the_buffer() {
+        let mut buffer = LogBuffer::new();
+        buffer.push(LogStream::Stdout, "hola".to_string());
+        buffer.clear();
+
+        assert_eq!(buffer.len(), 0);
+    }
+
+    #[test]
+    fn keeps_only_the_last_lines() {
+        let mut buffer = LogBuffer::new();
+        for index in 0..600 {
+            buffer.push(LogStream::Stdout, format!("line-{index}"));
+        }
+
+        assert_eq!(buffer.len(), super::MAX_LOG_LINES);
+    }
+
+    #[test]
+    fn enforces_the_byte_cap() {
+        let mut buffer = LogBuffer::new();
+        for index in 0..32 {
+            buffer.push(
+                LogStream::Stdout,
+                format!("line-{index}-{}", "x".repeat(4090)),
+            );
+        }
+
+        assert!(buffer.bytes <= super::MAX_LOG_BYTES);
+    }
+}

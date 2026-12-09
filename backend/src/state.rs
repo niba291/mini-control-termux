@@ -4,7 +4,7 @@ use std::{
     sync::Arc,
 };
 
-use tokio::sync::Mutex;
+use tokio::sync::{Mutex, Semaphore};
 
 use crate::{
     config::Config,
@@ -17,6 +17,7 @@ pub struct AppState {
     config: Arc<Config>,
     services: Arc<Mutex<HashMap<String, ServiceRecord>>>,
     cron: Arc<Mutex<HashMap<String, CronTask>>>,
+    thumbnail_semaphore: Arc<Semaphore>,
 }
 
 impl AppState {
@@ -25,6 +26,7 @@ impl AppState {
             config: Arc::new(config),
             services: Arc::new(Mutex::new(HashMap::new())),
             cron: Arc::new(Mutex::new(HashMap::new())),
+            thumbnail_semaphore: Arc::new(Semaphore::new(2)),
         }
     }
 
@@ -50,5 +52,9 @@ impl AppState {
 
     pub fn cron(&self) -> &Arc<Mutex<HashMap<String, CronTask>>> {
         &self.cron
+    }
+
+    pub fn thumbnail_semaphore(&self) -> &Arc<Semaphore> {
+        &self.thumbnail_semaphore
     }
 }

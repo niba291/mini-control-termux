@@ -8,4 +8,5 @@ mod mkdir;
 mod path;
 mod range;
 mod rename;
+mod thumbnail;
 mod upload;

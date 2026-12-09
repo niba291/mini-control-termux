@@ -78,3 +78,74 @@ pub(super) fn parse(header: Option<&str>, size: u64) -> RangeSelection {
 
     RangeSelection::Partial(ByteRange { start, end })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{parse, ByteRange, RangeSelection};
+
+    #[test]
+    fn accepts_uppercase_unit_and_spaces() {
+        let selection = parse(Some("bytes = 0-4"), 100);
+
+        assert_eq!(
+            selection,
+            RangeSelection::Partial(ByteRange { start: 0, end: 4 })
+        );
+    }
+
+    #[test]
+    fn open_ended_range_runs_to_the_end() {
+        let selection = parse(Some("bytes=90-"), 100);
+
+        assert_eq!(
+            selection,
+            RangeSelection::Partial(ByteRange { start: 90, end: 99 })
+        );
+    }
+
+    #[test]
+    fn single_byte_range() {
+        let selection = parse(Some("bytes=5-5"), 10);
+
+        assert_eq!(
+            selection,
+            RangeSelection::Partial(ByteRange { start: 5, end: 5 })
+        );
+    }
+
+    #[test]
+    fn parses_bounded_range() {
+        let selection = parse(Some("bytes=2-7"), 20);
+
+        assert_eq!(
+            selection,
+            RangeSelection::Partial(ByteRange { start: 2, end: 7 })
+        );
+    }
+
+    #[test]
+    fn unsatisfiable_ranges() {
+        assert_eq!(parse(Some("bytes=100-"), 100), RangeSelection::Unsatisfiable);
+        assert_eq!(parse(Some("bytes=-0"), 100), RangeSelection::Unsatisfiable);
+    }
+
+    #[test]
+    fn clamps_end_past_the_file() {
+        let selection = parse(Some("bytes=0-500"), 100);
+
+        assert_eq!(
+            selection,
+            RangeSelection::Partial(ByteRange { start: 0, end: 99 })
+        );
+    }
+
+    #[test]
+    fn suffix_range_returns_last_bytes() {
+        let selection = parse(Some("bytes=-500"), 100);
+
+        assert_eq!(
+            selection,
+            RangeSelection::Partial(ByteRange { start: 0, end: 99 })
+        );
+    }
+}

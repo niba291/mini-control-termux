@@ -12,6 +12,7 @@ pub struct Config {
     pub addr: SocketAddr,
     pub root: PathBuf,
     pub root_prefix: PathBuf,
+    pub cache_dir: PathBuf,
 }
 
 impl Config {
@@ -44,11 +45,21 @@ impl Config {
             bail!("POCKET_ROOT_PREFIX must be an absolute path");
         }
 
+        let cache_dir = env::var_os("POCKET_CACHE_DIR")
+            .map(PathBuf::from)
+            .or_else(|| env::var_os("HOME").map(PathBuf::from))
+            .map(|home| home.join(".cache/mini-control-termux"));
+
         Ok(Self {
             addr,
             root,
             root_prefix,
+            cache_dir: cache_dir.unwrap_or_else(|| PathBuf::from(".cache/mini-control-termux")),
         })
+    }
+
+    pub fn cache_dir(&self) -> &Path {
+        &self.cache_dir
     }
 
     pub fn visible_path(&self, real_path: &Path) -> PathBuf {
