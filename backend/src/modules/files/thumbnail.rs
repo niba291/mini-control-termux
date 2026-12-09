@@ -65,7 +65,6 @@ async fn run(kind: &str, real: &Path, output: &str) -> Result<(), AppError> {
                 .arg(output)
                 .kill_on_drop(true)
                 .stdout(std::process::Stdio::null())
-                .stderr(std::process::Stdio::null())
                 .output(),
         )
         .await
@@ -78,11 +77,12 @@ async fn run(kind: &str, real: &Path, output: &str) -> Result<(), AppError> {
         };
         command.args(args);
         command.arg(real);
-        command.args(["-frames:v", "1", "-vf", "scale=320:-2", "-q:v", "5", "-threads", "1"]);
+        command.args([
+            "-frames:v", "1", "-vf", "scale=320:-2", "-q:v", "5", "-threads", "1", "-update", "1",
+        ]);
         command.arg(output);
         command.kill_on_drop(true);
         command.stdout(std::process::Stdio::null());
-        command.stderr(std::process::Stdio::null());
         timeout(THUMBNAIL_TIMEOUT, command.output()).await
     };
 
@@ -91,9 +91,15 @@ async fn run(kind: &str, real: &Path, output: &str) -> Result<(), AppError> {
     let output = output_result
         .map_err(|err| AppError::Internal(format!("thumbnail generation failed: {err}")))?;
     if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        let lines: Vec<&str> = stderr
+            .lines()
+            .map(str::trim)
+            .filter(|line| !line.is_empty())
+            .collect();
+        let detail = lines[lines.len().saturating_sub(4)..].join(" | ");
         return Err(AppError::Unavailable(format!(
-            "thumbnail generation failed: {}",
-            String::from_utf8_lossy(&output.stderr)
+            "thumbnail generation failed: {detail}"
         )));
     }
 
@@ -132,7 +138,11 @@ pub(super) async fn generate(
         THUMBNAIL_WIDTH
     );
     let key = hash_key(&key_input);
-    let cache_file = cache_dir(&state.config()).join(format!("{key}.jpg"));
+    let dir = cache_dir(&state.config());
+    tokio::fs::create_dir_all(&dir)
+        .await
+        .map_err(|err| io_error(err, &dir))?;
+    let cache_file = dir.join(format!("{key}.jpg"));
 
     if cache_file.exists() {
         return Ok(Thumbnail {
@@ -148,12 +158,7 @@ pub(super) async fn generate(
         .map_err(|_| AppError::Unavailable("thumbnail semaphore unavailable".to_string()))?;
 
     let result = if kind == "pdf" {
-        run(
-            "pdf",
-            real,
-            &cache_dir(&state.config()).join(&key).to_string_lossy(),
-        )
-        .await
+        run("pdf", real, &dir.join(&key).to_string_lossy()).await
     } else if kind == "video" {
         run("video", real, &cache_file.to_string_lossy()).await
     } else {
@@ -167,7 +172,7 @@ pub(super) async fn generate(
         ));
     }
 
-    let _ = cleanup(&cache_dir(&state.config())).await;
+    let _ = cleanup(&dir).await;
 
     Ok(Thumbnail {
         path: cache_file,
