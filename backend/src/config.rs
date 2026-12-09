@@ -5,6 +5,7 @@ use std::{
 };
 
 use anyhow::{Context, Result, bail};
+use tracing::info;
 
 use crate::core::error::AppError;
 
@@ -46,15 +47,36 @@ impl Config {
         }
 
         let cache_dir = env::var_os("POCKET_CACHE_DIR")
+            .filter(|value| !value.is_empty())
             .map(PathBuf::from)
-            .or_else(|| env::var_os("HOME").map(PathBuf::from))
-            .map(|home| home.join(".cache/mini-control-termux"));
+            .or_else(|| {
+                env::var_os("HOME")
+                    .filter(|value| !value.is_empty())
+                    .map(PathBuf::from)
+                    .map(|home| home.join(".cache/mini-control-termux"))
+            })
+            .unwrap_or_else(|| env::temp_dir().join("mini-control-termux"));
+        let cache_dir = if cache_dir.is_absolute() {
+            cache_dir
+        } else {
+            env::current_dir()
+                .context("failed to resolve current directory")?
+                .join(cache_dir)
+        };
+
+        let thumbnails_dir = cache_dir.join("thumbnails");
+        std::fs::create_dir_all(&thumbnails_dir).with_context(|| {
+            format!(
+                "failed to create thumbnail cache directory: {}",
+                thumbnails_dir.display()
+            )
+        })?;
 
         Ok(Self {
             addr,
             root,
             root_prefix,
-            cache_dir: cache_dir.unwrap_or_else(|| PathBuf::from(".cache/mini-control-termux")),
+            cache_dir,
         })
     }
 
