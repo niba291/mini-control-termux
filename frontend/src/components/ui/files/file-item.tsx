@@ -128,6 +128,11 @@ export default function FileItem({
           onOpen?.(entry);
         }
       }}
+      style={{
+        contentVisibility: "auto",
+        containIntrinsicSize:
+          viewMode === "list" ? "auto 60px" : "auto 200px",
+      }}
       role="button"
       tabIndex={0}
       aria-label={entry.name}

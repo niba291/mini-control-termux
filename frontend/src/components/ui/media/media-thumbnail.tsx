@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { FileEntry } from "@/utils/api";
 import { getFileIcon, getMediaType } from "@/utils/media";
 
@@ -13,11 +13,12 @@ export default function MediaThumbnail({
   entry,
   size = "list",
 }: MediaThumbnailProps) {
-  const containerRef = useRef<HTMLSpanElement>(null);
   const [failedPath, setFailedPath] = useState<string | null>(null);
 
-  const isSvg = entry.name.toLowerCase().endsWith(".svg");
-  const type = entry.is_dir || isSvg ? "none" : getMediaType(entry.name);
+  const name = entry.name.toLowerCase();
+  const isNonThumbnail = name.endsWith(".svg") || name.endsWith(".ico");
+  const type =
+    entry.is_dir || isNonThumbnail ? "none" : getMediaType(entry.name);
   const isMedia = type === "image" || type === "video" || type === "pdf";
   const failed = failedPath === entry.path;
 
@@ -43,7 +44,6 @@ export default function MediaThumbnail({
 
   return (
     <span
-      ref={containerRef}
       className={
         size === "grid"
           ? "relative flex aspect-4/3 w-full shrink-0 items-center justify-center overflow-hidden rounded-sm bg-surface-active"
