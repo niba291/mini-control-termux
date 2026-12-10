@@ -19,3 +19,11 @@ Mini Control Termux allows you to manage and access files stored on your Android
 - **Backend:** Rust
 - **Frontend:** Next.js
 - **Environment:** Termux
+
+## Configuration
+
+The frontend proxies every `/api/*` request to the backend. By default it uses `http://127.0.0.1:8080`; set `BACKEND_URL` to point it at another host:
+
+```bash
+BACKEND_URL=http://192.168.1.71:8080 npm run dev
+```
