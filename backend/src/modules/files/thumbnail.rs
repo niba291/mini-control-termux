@@ -1,6 +1,9 @@
 use std::{
     path::Path,
-    sync::atomic::{AtomicU64, Ordering},
+    sync::{
+        Arc,
+        atomic::{AtomicU64, Ordering},
+    },
     time::Duration,
 };
 
@@ -10,6 +13,7 @@ use axum::{
     response::Response,
 };
 use tokio::process::Command;
+use tokio::sync::Mutex;
 use tokio::time::timeout;
 use tokio_util::io::ReaderStream;
 
@@ -27,6 +31,7 @@ const THUMBNAIL_CACHE_LIMIT_BYTES: u64 = 512 * 1024 * 1024;
 const THUMBNAIL_CACHE_CONTROL: &str = "public, max-age=86400";
 const THUMBNAIL_CLEANUP_INTERVAL: u64 = 8;
 const THUMBNAIL_CLEANUP_MIN_AGE: Duration = Duration::from_secs(60);
+const THUMBNAIL_FAILURE_TTL: Duration = Duration::from_secs(3600);
 const THUMBNAIL_TIMEOUT: Duration = Duration::from_secs(15);
 
 static THUMBNAIL_GENERATIONS: AtomicU64 = AtomicU64::new(0);
@@ -64,12 +69,32 @@ fn accepts(kind: &str, extension: Option<&str>) -> bool {
     }
 }
 
+enum GenerationError {
+    Timeout,
+    NoOutput,
+    Failure(String),
+}
+
+impl From<GenerationError> for AppError {
+    fn from(err: GenerationError) -> Self {
+        match err {
+            GenerationError::Timeout => {
+                AppError::Unavailable("thumbnail generation timed out".to_string())
+            }
+            GenerationError::NoOutput => {
+                AppError::Unavailable("thumbnail generation produced no output".to_string())
+            }
+            GenerationError::Failure(message) => AppError::Unavailable(message),
+        }
+    }
+}
+
 async fn run(
     kind: &str,
     real: &Path,
     output: &Path,
     seek: Option<&str>,
-) -> Result<(), AppError> {
+) -> Result<(), GenerationError> {
     let result = if kind == "pdf" {
         timeout(
             THUMBNAIL_TIMEOUT,
@@ -99,10 +124,10 @@ async fn run(
         timeout(THUMBNAIL_TIMEOUT, command.output()).await
     };
 
-    let output_result = result
-        .map_err(|_| AppError::Unavailable("thumbnail generation timed out".to_string()))?;
-    let output = output_result
-        .map_err(|err| AppError::Internal(format!("thumbnail generation failed: {err}")))?;
+    let output_result = result.map_err(|_| GenerationError::Timeout)?;
+    let output = output_result.map_err(|err| {
+        GenerationError::Failure(format!("thumbnail generation failed: {err}"))
+    })?;
     if !output.status.success() {
         let stderr = String::from_utf8_lossy(&output.stderr);
         let lines: Vec<&str> = stderr
@@ -111,7 +136,7 @@ async fn run(
             .filter(|line| !line.is_empty())
             .collect();
         let detail = lines[lines.len().saturating_sub(4)..].join(" | ");
-        return Err(AppError::Unavailable(format!(
+        return Err(GenerationError::Failure(format!(
             "thumbnail generation failed: {detail}"
         )));
     }
@@ -119,14 +144,12 @@ async fn run(
     Ok(())
 }
 
-async fn verify(output: &Path) -> Result<(), AppError> {
+async fn verify(output: &Path) -> Result<(), GenerationError> {
     let metadata = tokio::fs::metadata(output)
         .await
-        .map_err(|_| AppError::Unavailable("thumbnail generation produced no output".to_string()))?;
+        .map_err(|_| GenerationError::NoOutput)?;
     if metadata.len() == 0 {
-        return Err(AppError::Unavailable(
-            "thumbnail generation produced an empty file".to_string(),
-        ));
+        return Err(GenerationError::NoOutput);
     }
 
     Ok(())
@@ -137,7 +160,7 @@ async fn render(
     real: &Path,
     output: &Path,
     seek: Option<&str>,
-) -> Result<(), AppError> {
+) -> Result<(), GenerationError> {
     run(kind, real, output, seek).await?;
     verify(output).await
 }
@@ -176,15 +199,44 @@ pub(super) async fn generate(
     let key = hash_key(&key_input);
     let dir = cache_dir(state.config());
     let cache_file = dir.join(format!("{key}.jpg"));
+    let fail_file = dir.join(format!("{key}.fail"));
 
-    if cache_file.exists() {
-        return Ok(Thumbnail {
-            path: cache_file,
-            etag: format!("\"{key}\""),
-        });
+    let lock = {
+        let mut locks = state.thumbnail_locks().lock().await;
+        locks
+            .entry(key.clone())
+            .or_insert_with(|| Arc::new(Mutex::new(())))
+            .clone()
+    };
+
+    let result = {
+        let _guard = lock.lock().await;
+        render_cached(state, kind, real, &key, &dir, &cache_file, &fail_file).await
+    };
+
+    drop(lock);
+    release_key(state, &key).await;
+    result
+}
+
+async fn render_cached(
+    state: &AppState,
+    kind: &str,
+    real: &Path,
+    key: &str,
+    dir: &Path,
+    cache_file: &Path,
+    fail_file: &Path,
+) -> Result<Thumbnail, AppError> {
+    if tokio::fs::metadata(cache_file).await.is_ok() {
+        return Ok(thumbnail_result(cache_file, key));
     }
 
-    let _guard = state
+    if let Some(message) = failure_message(fail_file).await {
+        return Err(AppError::Unavailable(message));
+    }
+
+    let _permit = state
         .thumbnail_semaphore()
         .acquire()
         .await
@@ -205,10 +257,11 @@ pub(super) async fn generate(
     } else if kind == "video" {
         match render("video", real, &tmp_file, Some("0.1")).await {
             Ok(()) => Ok(()),
-            Err(_) => {
+            Err(GenerationError::NoOutput) => {
                 let _ = tokio::fs::remove_file(&tmp_file).await;
                 render("video", real, &tmp_file, Some("0")).await
             }
+            Err(err) => Err(err),
         }
     } else {
         render("image", real, &tmp_file, None).await
@@ -216,29 +269,68 @@ pub(super) async fn generate(
 
     if let Err(err) = result {
         let _ = tokio::fs::remove_file(&tmp_file).await;
-        return Err(err);
+        record_failure(fail_file, &err).await;
+        return Err(err.into());
     }
 
-    if let Err(err) = tokio::fs::rename(&tmp_file, &cache_file).await {
+    if let Err(err) = tokio::fs::rename(&tmp_file, cache_file).await {
         let _ = tokio::fs::remove_file(&tmp_file).await;
-        return Err(io_error(err, &cache_file));
+        return Err(io_error(err, cache_file));
     }
+
+    let _ = tokio::fs::remove_file(fail_file).await;
 
     if THUMBNAIL_GENERATIONS
         .fetch_add(1, Ordering::Relaxed)
         .wrapping_add(1)
         .is_multiple_of(THUMBNAIL_CLEANUP_INTERVAL)
     {
-        let dir = dir.clone();
+        let dir = dir.to_path_buf();
         drop(tokio::spawn(async move {
             let _ = cleanup(&dir).await;
         }));
     }
 
-    Ok(Thumbnail {
-        path: cache_file,
+    Ok(thumbnail_result(cache_file, key))
+}
+
+fn thumbnail_result(path: &Path, key: &str) -> Thumbnail {
+    Thumbnail {
+        path: path.to_path_buf(),
         etag: format!("\"{key}\""),
+    }
+}
+
+async fn failure_message(path: &Path) -> Option<String> {
+    let metadata = tokio::fs::metadata(path).await.ok()?;
+    let age = metadata.modified().ok()?.elapsed().ok()?;
+    if age > THUMBNAIL_FAILURE_TTL {
+        let _ = tokio::fs::remove_file(path).await;
+        return None;
+    }
+
+    let message = tokio::fs::read_to_string(path).await.unwrap_or_default();
+    Some(if message.trim().is_empty() {
+        "thumbnail generation failed recently".to_string()
+    } else {
+        message
     })
+}
+
+async fn record_failure(path: &Path, err: &GenerationError) {
+    let message = match err {
+        GenerationError::Timeout => "thumbnail generation timed out".to_string(),
+        GenerationError::NoOutput => "thumbnail generation produced no output".to_string(),
+        GenerationError::Failure(message) => message.clone(),
+    };
+    let _ = tokio::fs::write(path, message).await;
+}
+
+async fn release_key(state: &AppState, key: &str) {
+    let mut locks = state.thumbnail_locks().lock().await;
+    if locks.get(key).is_some_and(|entry| Arc::strong_count(entry) == 1) {
+        locks.remove(key);
+    }
 }
 
 async fn cleanup(dir: &Path) -> Result<(), AppError> {

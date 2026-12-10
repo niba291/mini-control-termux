@@ -12,12 +12,15 @@ use crate::{
     modules::cron::dto::CronTask,
 };
 
+type ThumbnailLocks = Arc<Mutex<HashMap<String, Arc<Mutex<()>>>>>;
+
 #[derive(Clone)]
 pub struct AppState {
     config: Arc<Config>,
     services: Arc<Mutex<HashMap<String, ServiceRecord>>>,
     cron: Arc<Mutex<HashMap<String, CronTask>>>,
     thumbnail_semaphore: Arc<Semaphore>,
+    thumbnail_locks: ThumbnailLocks,
 }
 
 impl AppState {
@@ -27,6 +30,7 @@ impl AppState {
             services: Arc::new(Mutex::new(HashMap::new())),
             cron: Arc::new(Mutex::new(HashMap::new())),
             thumbnail_semaphore: Arc::new(Semaphore::new(2)),
+            thumbnail_locks: Arc::new(Mutex::new(HashMap::new())),
         }
     }
 
@@ -56,5 +60,9 @@ impl AppState {
 
     pub fn thumbnail_semaphore(&self) -> &Arc<Semaphore> {
         &self.thumbnail_semaphore
+    }
+
+    pub fn thumbnail_locks(&self) -> &ThumbnailLocks {
+        &self.thumbnail_locks
     }
 }

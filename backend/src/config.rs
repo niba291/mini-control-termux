@@ -5,7 +5,6 @@ use std::{
 };
 
 use anyhow::{Context, Result, bail};
-use tracing::info;
 
 use crate::core::error::AppError;
 
@@ -71,6 +70,11 @@ impl Config {
                 thumbnails_dir.display()
             )
         })?;
+        tracing::info!(
+            cache_dir = %cache_dir.display(),
+            thumbnails_dir = %thumbnails_dir.display(),
+            "thumbnail cache ready"
+        );
 
         Ok(Self {
             addr,
