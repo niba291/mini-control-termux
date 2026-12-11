@@ -79,7 +79,7 @@ mod tests {
 
         let mut previous_pid: Option<u32> = None;
         for process in processes {
-            assert!(previous_pid.map_or(true, |pid| pid < process.pid));
+            assert!(previous_pid.is_none_or(|pid| pid < process.pid));
             previous_pid = Some(process.pid);
         }
     }

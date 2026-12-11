@@ -49,4 +49,14 @@ Generation failures are cached by type: deterministic failures (for example a co
 
 Thumbnails are never upscaled: when the source is narrower than `POCKET_THUMB_WIDTH`, the original width is kept. Conditional requests accept strong and weak validators, comma-separated lists, and `*` in `If-None-Match`.
 
-Thumbnail and download endpoints canonicalize the requested path and refuse files outside `POCKET_ROOT`, including symlinks that point outside it.
+Thumbnail and download endpoints canonicalize the requested path and refuse files outside `POCKET_ROOT`, including symlinks that point outside it. The web client appends `v=<modified>-<size>` to thumbnail URLs so an edited file bypasses the browser cache immediately.
+
+## Development
+
+Run backend checks and tests plus the frontend typecheck and lint with:
+
+```bash
+./scripts/check.sh
+```
+
+The CI workflow installs `ffmpeg` and `poppler-utils` and runs the same script.

@@ -17,7 +17,9 @@ export default function MediaThumbnail({
 
   const type = entry.thumbnail_type;
   const isMedia = type === "image" || type === "video" || type === "pdf";
-  const failed = failedPath === entry.path;
+  const version = entry.modified === null ? null : `${entry.modified}-${entry.size}`;
+  const cacheKey = version === null ? entry.path : `${entry.path}|${version}`;
+  const failed = failedPath === cacheKey;
 
   const icon = (
     <span className="text-lg leading-none select-none">
@@ -39,6 +41,10 @@ export default function MediaThumbnail({
     );
   }
 
+  const src = `/api/files/thumbnail/${type}?path=${encodeURIComponent(entry.path)}${
+    version === null ? "" : `&v=${version}`
+  }`;
+
   return (
     <span
       className={
@@ -53,7 +59,7 @@ export default function MediaThumbnail({
         <>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src={`/api/files/thumbnail/${type}?path=${encodeURIComponent(entry.path)}`}
+            src={src}
             loading="lazy"
             decoding="async"
             alt=""
@@ -63,7 +69,7 @@ export default function MediaThumbnail({
                 ? "h-full w-full object-cover object-top"
                 : "h-full w-full object-cover"
             }
-            onError={() => setFailedPath(entry.path)}
+            onError={() => setFailedPath(cacheKey)}
           />
           {type === "video" && (
             <span className="absolute inset-0 flex items-center justify-center bg-black/20 text-xs text-white">

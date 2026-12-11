@@ -52,6 +52,10 @@ pub(super) fn collect(root: &Path) -> SystemSnapshot {
 fn read_disk(path: &Path) -> Option<DiskStats> {
     use std::{ffi::CString, os::unix::ffi::OsStrExt};
 
+    fn to_u64<T: Into<u64>>(value: T) -> u64 {
+        value.into()
+    }
+
     let path = CString::new(path.as_os_str().as_bytes()).ok()?;
     let mut stats = std::mem::MaybeUninit::<libc::statvfs>::zeroed();
     let result = unsafe { libc::statvfs(path.as_ptr(), stats.as_mut_ptr()) };
@@ -61,13 +65,13 @@ fn read_disk(path: &Path) -> Option<DiskStats> {
 
     let stats = unsafe { stats.assume_init() };
     let block_size = if stats.f_frsize == 0 {
-        stats.f_bsize as u64
+        to_u64(stats.f_bsize)
     } else {
-        stats.f_frsize as u64
+        to_u64(stats.f_frsize)
     };
-    let total_bytes = (stats.f_blocks as u64).saturating_mul(block_size);
-    let free_bytes = (stats.f_bfree as u64).saturating_mul(block_size);
-    let available_bytes = (stats.f_bavail as u64)
+    let total_bytes = to_u64(stats.f_blocks).saturating_mul(block_size);
+    let free_bytes = to_u64(stats.f_bfree).saturating_mul(block_size);
+    let available_bytes = to_u64(stats.f_bavail)
         .saturating_mul(block_size)
         .min(total_bytes);
 

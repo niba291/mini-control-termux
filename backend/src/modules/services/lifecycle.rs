@@ -47,12 +47,12 @@ pub(super) async fn start(
     let cwd = resolve_cwd(config, cwd).await?;
     let mut registry = services.lock().await;
 
-    if let Some(existing) = registry.get(name) {
-        if matches!(existing.status, ServiceStatus::Running) {
-            return Err(AppError::Conflict(format!(
-                "service already running: {name}"
-            )));
-        }
+    if let Some(existing) = registry.get(name)
+        && matches!(existing.status, ServiceStatus::Running)
+    {
+        return Err(AppError::Conflict(format!(
+            "service already running: {name}"
+        )));
     }
 
     let mut process = Command::new("sh");

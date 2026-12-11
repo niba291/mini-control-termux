@@ -147,10 +147,10 @@ async fn download_file(
         HeaderValue::from_static(content_type),
     );
     headers.insert(header::ACCEPT_RANGES, HeaderValue::from_static("bytes"));
-    if let Some(length) = length {
-        if let Ok(value) = HeaderValue::from_str(&length.to_string()) {
-            headers.insert(header::CONTENT_LENGTH, value);
-        }
+    if let Some(length) = length
+        && let Ok(value) = HeaderValue::from_str(&length.to_string())
+    {
+        headers.insert(header::CONTENT_LENGTH, value);
     }
     if let Ok(value) = HeaderValue::from_str(&content_disposition) {
         headers.insert(header::CONTENT_DISPOSITION, value);
