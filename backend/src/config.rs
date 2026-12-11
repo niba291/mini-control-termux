@@ -18,6 +18,10 @@ pub struct Config {
     pub thumb_cache_limit_bytes: u64,
     pub thumb_concurrency: usize,
     pub thumb_timeout: Duration,
+    pub thumb_failure_ttl: Duration,
+    pub thumb_retry_ttl: Duration,
+    pub thumb_tmp_ttl: Duration,
+    pub thumb_prune_interval: Duration,
 }
 
 impl Config {
@@ -133,6 +137,13 @@ impl Config {
             Err(_) => Duration::from_secs(15),
         };
 
+        let thumb_failure_ttl =
+            env_duration("POCKET_THUMB_FAILURE_TTL_SECS", 3600, 1, 604800)?;
+        let thumb_retry_ttl = env_duration("POCKET_THUMB_RETRY_TTL_SECS", 60, 1, 3600)?;
+        let thumb_tmp_ttl = env_duration("POCKET_THUMB_TMP_TTL_SECS", 300, 1, 86400)?;
+        let thumb_prune_interval =
+            env_duration("POCKET_THUMB_PRUNE_INTERVAL_SECS", 600, 1, 86400)?;
+
         Ok(Self {
             addr,
             root,
@@ -142,6 +153,10 @@ impl Config {
             thumb_cache_limit_bytes,
             thumb_concurrency,
             thumb_timeout,
+            thumb_failure_ttl,
+            thumb_retry_ttl,
+            thumb_tmp_ttl,
+            thumb_prune_interval,
         })
     }
 
@@ -179,5 +194,20 @@ impl Config {
         })?;
 
         Ok(self.root.join(relative))
+    }
+}
+
+fn env_duration(name: &str, default_secs: u64, min: u64, max: u64) -> Result<Duration> {
+    match env::var(name) {
+        Ok(value) => {
+            let seconds = value
+                .parse::<u64>()
+                .with_context(|| format!("invalid {name}: {value}"))?;
+            if !(min..=max).contains(&seconds) {
+                bail!("{name} must be between {min} and {max}");
+            }
+            Ok(Duration::from_secs(seconds))
+        }
+        Err(_) => Ok(Duration::from_secs(default_secs)),
     }
 }

@@ -38,9 +38,13 @@ The backend reads these environment variables:
 | `POCKET_THUMB_CACHE_MB` | `512` | 1-10240 |
 | `POCKET_THUMB_CONCURRENCY` | `2` | 1-8 |
 | `POCKET_THUMB_TIMEOUT_SECS` | `15` | 1-120 |
+| `POCKET_THUMB_FAILURE_TTL_SECS` | `3600` | 1-604800 |
+| `POCKET_THUMB_RETRY_TTL_SECS` | `60` | 1-3600 |
+| `POCKET_THUMB_TMP_TTL_SECS` | `300` | 1-86400 |
+| `POCKET_THUMB_PRUNE_INTERVAL_SECS` | `600` | 1-86400 |
 
-Thumbnail cache pruning is FIFO by file creation time (the `.jpg` mtime): when the cache exceeds `POCKET_THUMB_CACHE_MB`, the oldest entries are deleted first. A cache hit does not refresh the entry. The cache is pruned at startup and then every 10 minutes.
+Thumbnail cache pruning is FIFO by file creation time (the `.jpg` mtime): when the cache exceeds `POCKET_THUMB_CACHE_MB`, the oldest entries are deleted first. A cache hit does not refresh the entry. The cache is pruned at startup and then every `POCKET_THUMB_PRUNE_INTERVAL_SECS` seconds.
 
-Generation failures are cached by type: deterministic failures (for example a corrupt file) for 1 hour, and transient failures (timeout or a command that cannot start) for 60 seconds. Orphaned temporary files are removed after 5 minutes.
+Generation failures are cached by type: deterministic failures (for example a corrupt file) for `POCKET_THUMB_FAILURE_TTL_SECS` seconds, and transient failures (timeout or a command that cannot start) for `POCKET_THUMB_RETRY_TTL_SECS` seconds. Orphaned temporary files are removed after `POCKET_THUMB_TMP_TTL_SECS` seconds.
 
 Thumbnails are never upscaled: when the source is narrower than `POCKET_THUMB_WIDTH`, the original width is kept. Conditional requests accept strong and weak validators, comma-separated lists, and `*` in `If-None-Match`.
