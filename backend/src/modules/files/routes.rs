@@ -266,9 +266,8 @@ async fn serve_thumbnail(
     let item = thumbnail::generate(state, kind, &real).await?;
     let if_none_match = headers
         .get(header::IF_NONE_MATCH)
-        .and_then(|value| value.to_str().ok())
-        .map(|value| value.to_string());
-    thumbnail::response(&item, if_none_match.as_deref())
+        .and_then(|value| value.to_str().ok());
+    thumbnail::response(&item, if_none_match).await
 }
 
 async fn thumbnail_video(

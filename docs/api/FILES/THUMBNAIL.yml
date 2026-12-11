@@ -32,8 +32,8 @@ docs: |
 
   ## Respuestas
 
-  - `200`: `image/jpeg` con el thumbnail generado.
-  - `304`: sin cambios cuando `If-None-Match` coincide con el `ETag`.
+  - `200`: `image/jpeg` con el thumbnail generado, sin ampliar imágenes ni videos más angostos que `POCKET_THUMB_WIDTH`.
+  - `304`: sin cambios cuando `If-None-Match` incluye el `ETag` (comparación débil, listas separadas por coma y `*`).
   - `404`: extensión no soportada para el tipo solicitado.
   - `400`: path inválido.
   - `503`: fallo de generación del thumbnail.

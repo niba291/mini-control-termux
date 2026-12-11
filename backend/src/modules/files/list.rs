@@ -98,7 +98,7 @@ pub struct DirEntry {
     pub is_dir: bool,
     pub size: u64,
     pub modified: Option<u64>,
-    pub thumbnail_type: Option<String>,
+    pub thumbnail_type: Option<&'static str>,
 }
 
 #[derive(Debug)]
@@ -262,7 +262,7 @@ async fn describe(entry: PendingEntry) -> Result<DirEntry, AppError> {
         None
     } else {
         ThumbnailKind::from_extension(entry.path.extension().and_then(|ext| ext.to_str()))
-            .map(|kind| kind.as_str().to_string())
+            .map(ThumbnailKind::as_str)
     };
 
     Ok(DirEntry {

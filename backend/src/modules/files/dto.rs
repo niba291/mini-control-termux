@@ -40,7 +40,7 @@ pub(super) struct FileEntry {
     pub(super) is_dir: bool,
     pub(super) size: u64,
     pub(super) modified: Option<u64>,
-    pub(super) thumbnail_type: Option<String>,
+    pub(super) thumbnail_type: Option<&'static str>,
 }
 
 #[derive(Serialize)]

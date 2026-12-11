@@ -44,12 +44,18 @@ pub(super) enum ThumbnailKind {
 
 impl ThumbnailKind {
     pub(super) fn from_extension(extension: Option<&str>) -> Option<Self> {
-        let extension = extension?.to_ascii_lowercase();
-        if VIDEO_EXTENSIONS.iter().any(|value| *value == extension) {
+        let extension = extension?;
+        let matches = |candidates: &[&str]| {
+            candidates
+                .iter()
+                .any(|candidate| candidate.eq_ignore_ascii_case(extension))
+        };
+
+        if matches(VIDEO_EXTENSIONS) {
             Some(Self::Video)
-        } else if IMAGE_EXTENSIONS.iter().any(|value| *value == extension) {
+        } else if matches(IMAGE_EXTENSIONS) {
             Some(Self::Image)
-        } else if PDF_EXTENSIONS.iter().any(|value| *value == extension) {
+        } else if matches(PDF_EXTENSIONS) {
             Some(Self::Pdf)
         } else {
             None
@@ -146,7 +152,7 @@ async fn run(
                 command.args(["-ss", seek]);
             }
             command.arg("-i").arg(real);
-            let scale = format!("scale={width}:-2");
+            let scale = format!("scale=min(iw\\,{width}):-2");
             command.args(["-an", "-frames:v", "1", "-vf"]);
             command.arg(&scale);
             command.args(["-q:v", "5", "-threads", "1", "-update", "1", "-f", "image2"]);
@@ -496,7 +502,17 @@ pub(super) fn spawn_pruner(state: AppState) {
     }));
 }
 
-pub(super) fn response(
+fn if_none_match_matches(value: &str, etag: &str) -> bool {
+    let etag = etag.strip_prefix("W/").unwrap_or(etag);
+    value.split(',').map(str::trim).any(|candidate| {
+        if candidate == "*" {
+            return true;
+        }
+        candidate.strip_prefix("W/").unwrap_or(candidate) == etag
+    })
+}
+
+pub(super) async fn response(
     thumbnail: &Thumbnail,
     if_none_match: Option<&str>,
 ) -> Result<Response, AppError> {
@@ -504,7 +520,7 @@ pub(super) fn response(
     let cache_control = HeaderValue::from_str(THUMBNAIL_CACHE_CONTROL)
         .map_err(|_| AppError::Internal("invalid cache control header".to_string()))?;
 
-    if if_none_match.is_some_and(|value| value == etag) {
+    if if_none_match.is_some_and(|value| if_none_match_matches(value, etag)) {
         let response = Response::builder()
             .status(StatusCode::NOT_MODIFIED)
             .header(header::ETAG, etag)
@@ -518,13 +534,15 @@ pub(super) fn response(
         return Ok(response);
     }
 
-    let file =
-        std::fs::File::open(&thumbnail.path).map_err(|err| io_error(err, &thumbnail.path))?;
+    let file = tokio::fs::File::open(&thumbnail.path)
+        .await
+        .map_err(|err| io_error(err, &thumbnail.path))?;
     let content_length = file
         .metadata()
+        .await
         .map_err(|err| io_error(err, &thumbnail.path))?
         .len();
-    let body = Body::from_stream(ReaderStream::new(tokio::fs::File::from_std(file)));
+    let body = Body::from_stream(ReaderStream::new(file));
     let content_length = HeaderValue::from_str(&content_length.to_string())
         .map_err(|_| AppError::Internal("invalid content length header".to_string()))?;
 
@@ -542,4 +560,37 @@ pub(super) fn response(
         .map_err(|err| AppError::Internal(format!("failed to build response: {err}")))?;
 
     Ok(response)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{ThumbnailKind, if_none_match_matches};
+
+    #[test]
+    fn from_extension_is_case_insensitive() {
+        assert!(matches!(
+            ThumbnailKind::from_extension(Some("MP4")),
+            Some(ThumbnailKind::Video)
+        ));
+        assert!(matches!(
+            ThumbnailKind::from_extension(Some("JpEg")),
+            Some(ThumbnailKind::Image)
+        ));
+        assert!(matches!(
+            ThumbnailKind::from_extension(Some("PDF")),
+            Some(ThumbnailKind::Pdf)
+        ));
+        assert!(ThumbnailKind::from_extension(Some("txt")).is_none());
+        assert!(ThumbnailKind::from_extension(None).is_none());
+    }
+
+    #[test]
+    fn if_none_match_accepts_lists_weak_tags_and_star() {
+        assert!(if_none_match_matches("\"abc\"", "\"abc\""));
+        assert!(if_none_match_matches("W/\"abc\"", "\"abc\""));
+        assert!(if_none_match_matches("\"other\", \"abc\"", "\"abc\""));
+        assert!(if_none_match_matches("*", "\"abc\""));
+        assert!(!if_none_match_matches("\"other\"", "\"abc\""));
+        assert!(!if_none_match_matches("\"abcd\"", "\"abc\""));
+    }
 }
