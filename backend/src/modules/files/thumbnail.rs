@@ -1,4 +1,5 @@
 use std::{
+    fmt::Write as _,
     path::Path,
     sync::{
         Arc,
@@ -14,8 +15,8 @@ use axum::{
 };
 use tokio::process::Command;
 use tokio::sync::Mutex;
-use tokio::time::timeout;
 use tokio_util::io::ReaderStream;
+use tracing::{debug, info};
 
 use sha2::{Digest, Sha256};
 
@@ -25,14 +26,11 @@ use crate::state::AppState;
 
 use super::path::io_error;
 
-const THUMBNAIL_WIDTH: u32 = 320;
 const THUMBNAIL_CACHE_DIR: &str = "thumbnails";
-const THUMBNAIL_CACHE_LIMIT_BYTES: u64 = 512 * 1024 * 1024;
 const THUMBNAIL_CACHE_CONTROL: &str = "public, max-age=86400";
 const THUMBNAIL_CLEANUP_INTERVAL: u64 = 8;
 const THUMBNAIL_CLEANUP_MIN_AGE: Duration = Duration::from_secs(60);
 const THUMBNAIL_FAILURE_TTL: Duration = Duration::from_secs(3600);
-const THUMBNAIL_TIMEOUT: Duration = Duration::from_secs(15);
 
 static THUMBNAIL_GENERATIONS: AtomicU64 = AtomicU64::new(0);
 
@@ -84,7 +82,7 @@ fn hash_key(input: &str) -> String {
     let bytes: &[u8] = digest.as_ref();
     let mut hex = String::with_capacity(bytes.len() * 2);
     for byte in bytes {
-        hex.push_str(&format!("{byte:02x}"));
+        let _ = write!(hex, "{byte:02x}");
     }
     hex
 }
@@ -118,13 +116,16 @@ async fn run(
     real: &Path,
     output: &Path,
     seek: Option<&str>,
+    width: u32,
+    timeout: Duration,
 ) -> Result<(), GenerationError> {
     let result = match kind {
         ThumbnailKind::Pdf => {
-            timeout(
-                THUMBNAIL_TIMEOUT,
+            tokio::time::timeout(
+                timeout,
                 Command::new("pdftoppm")
-                    .args(["-jpeg", "-singlefile", "-f", "1", "-l", "1", "-scale-to", "320"])
+                    .args(["-jpeg", "-singlefile", "-f", "1", "-l", "1", "-scale-to"])
+                    .arg(width.to_string())
                     .arg(real)
                     .arg(output)
                     .kill_on_drop(true)
@@ -140,14 +141,14 @@ async fn run(
                 command.args(["-ss", seek]);
             }
             command.arg("-i").arg(real);
-            command.args([
-                "-an", "-frames:v", "1", "-vf", "scale=320:-2", "-q:v", "5", "-threads", "1",
-                "-update", "1", "-f", "image2",
-            ]);
+            let scale = format!("scale={width}:-2");
+            command.args(["-an", "-frames:v", "1", "-vf"]);
+            command.arg(&scale);
+            command.args(["-q:v", "5", "-threads", "1", "-update", "1", "-f", "image2"]);
             command.arg(output);
             command.kill_on_drop(true);
             command.stdout(std::process::Stdio::null());
-            timeout(THUMBNAIL_TIMEOUT, command.output()).await
+            tokio::time::timeout(timeout, command.output()).await
         }
     };
 
@@ -187,8 +188,10 @@ async fn render(
     real: &Path,
     output: &Path,
     seek: Option<&str>,
+    width: u32,
+    timeout: Duration,
 ) -> Result<(), GenerationError> {
-    run(kind, real, output, seek).await?;
+    run(kind, real, output, seek, width, timeout).await?;
     verify(output).await
 }
 
@@ -216,13 +219,14 @@ pub(super) async fn generate(
         .and_then(|time| time.duration_since(std::time::SystemTime::UNIX_EPOCH).ok());
     let mtime_secs = modified.as_ref().map(|value| value.as_secs()).unwrap_or(0);
     let mtime_nanos = modified.as_ref().map(|value| value.subsec_nanos()).unwrap_or(0);
+    let width = state.config().thumb_width;
     let key_input = format!(
         "{}|{}|{}|{}|{}",
         real.to_string_lossy(),
         mtime_secs,
         mtime_nanos,
         metadata.len(),
-        THUMBNAIL_WIDTH
+        width
     );
     let key = hash_key(&key_input);
     let dir = cache_dir(state.config());
@@ -257,12 +261,38 @@ async fn render_cached(
     fail_file: &Path,
 ) -> Result<Thumbnail, AppError> {
     if tokio::fs::metadata(cache_file).await.is_ok() {
+        debug!(kind = kind.as_str(), "thumbnail cache hit");
         return Ok(thumbnail_result(cache_file, key));
     }
 
     if let Some(message) = failure_message(fail_file).await {
         return Err(AppError::Unavailable(message));
     }
+
+    let started = std::time::Instant::now();
+    let result = render_miss(state, kind, real, key, dir, cache_file, fail_file).await;
+    let outcome = if result.is_ok() { "ok" } else { "error" };
+    info!(
+        kind = kind.as_str(),
+        duration_ms = started.elapsed().as_millis() as u64,
+        result = outcome,
+        "thumbnail cache miss"
+    );
+    result
+}
+
+async fn render_miss(
+    state: &AppState,
+    kind: ThumbnailKind,
+    real: &Path,
+    key: &str,
+    dir: &Path,
+    cache_file: &Path,
+    fail_file: &Path,
+) -> Result<Thumbnail, AppError> {
+    let width = state.config().thumb_width;
+    let timeout = state.config().thumb_timeout;
+    let cache_limit = state.config().thumb_cache_limit_bytes;
 
     let _permit = state
         .thumbnail_semaphore()
@@ -277,19 +307,23 @@ async fn render_cached(
     };
 
     let result = match kind {
-        ThumbnailKind::Pdf => match run(kind, real, &pdf_prefix, None).await {
-            Ok(()) => verify(&tmp_file).await,
-            Err(err) => Err(err),
-        },
-        ThumbnailKind::Video => match render(kind, real, &tmp_file, Some("0.1")).await {
-            Ok(()) => Ok(()),
-            Err(GenerationError::NoOutput) => {
-                let _ = tokio::fs::remove_file(&tmp_file).await;
-                render(kind, real, &tmp_file, Some("0")).await
+        ThumbnailKind::Pdf => {
+            match run(kind, real, &pdf_prefix, None, width, timeout).await {
+                Ok(()) => verify(&tmp_file).await,
+                Err(err) => Err(err),
             }
-            Err(err) => Err(err),
-        },
-        ThumbnailKind::Image => render(kind, real, &tmp_file, None).await,
+        }
+        ThumbnailKind::Video => {
+            match render(kind, real, &tmp_file, Some("0.1"), width, timeout).await {
+                Ok(()) => Ok(()),
+                Err(GenerationError::NoOutput) => {
+                    let _ = tokio::fs::remove_file(&tmp_file).await;
+                    render(kind, real, &tmp_file, Some("0"), width, timeout).await
+                }
+                Err(err) => Err(err),
+            }
+        }
+        ThumbnailKind::Image => render(kind, real, &tmp_file, None, width, timeout).await,
     };
 
     if let Err(err) = result {
@@ -312,7 +346,7 @@ async fn render_cached(
     {
         let dir = dir.to_path_buf();
         drop(tokio::spawn(async move {
-            let _ = cleanup(&dir).await;
+            let _ = prune_cache(&dir, cache_limit).await;
         }));
     }
 
@@ -358,7 +392,7 @@ async fn release_key(state: &AppState, key: &str) {
     }
 }
 
-async fn cleanup(dir: &Path) -> Result<(), AppError> {
+async fn prune_cache(dir: &Path, limit_bytes: u64) -> Result<(), AppError> {
     let mut entries = tokio::fs::read_dir(dir).await.map_err(|err| io_error(err, dir))?;
     let mut files: Vec<(std::time::SystemTime, u64, std::path::PathBuf)> = Vec::new();
     let mut total = 0u64;
@@ -380,14 +414,14 @@ async fn cleanup(dir: &Path) -> Result<(), AppError> {
         ));
     }
 
-    if total <= THUMBNAIL_CACHE_LIMIT_BYTES {
+    if total <= limit_bytes {
         return Ok(());
     }
 
     files.sort_by_key(|file| file.0);
     let now = std::time::SystemTime::now();
     for (modified, size, path) in files {
-        if total <= THUMBNAIL_CACHE_LIMIT_BYTES {
+        if total <= limit_bytes {
             break;
         }
         if now.duration_since(modified).unwrap_or_default() < THUMBNAIL_CLEANUP_MIN_AGE {
@@ -405,14 +439,14 @@ pub(super) fn response(
     thumbnail: &Thumbnail,
     if_none_match: Option<&str>,
 ) -> Result<Response, AppError> {
-    let etag = thumbnail.etag.clone();
+    let etag = thumbnail.etag.as_str();
     let cache_control = HeaderValue::from_str(THUMBNAIL_CACHE_CONTROL)
         .map_err(|_| AppError::Internal("invalid cache control header".to_string()))?;
 
     if if_none_match.is_some_and(|value| value == etag) {
         let response = Response::builder()
             .status(StatusCode::NOT_MODIFIED)
-            .header(header::ETAG, &etag)
+            .header(header::ETAG, etag)
             .header(header::CACHE_CONTROL, &cache_control)
             .header(
                 header::X_CONTENT_TYPE_OPTIONS,
@@ -438,7 +472,7 @@ pub(super) fn response(
         .header(header::CONTENT_TYPE, HeaderValue::from_static("image/jpeg"))
         .header(header::CONTENT_LENGTH, content_length)
         .header(header::CACHE_CONTROL, cache_control)
-        .header(header::ETAG, &etag)
+        .header(header::ETAG, etag)
         .header(
             header::X_CONTENT_TYPE_OPTIONS,
             HeaderValue::from_static("nosniff"),

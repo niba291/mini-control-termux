@@ -25,11 +25,12 @@ pub struct AppState {
 
 impl AppState {
     pub fn new(config: Config) -> Self {
+        let thumbnail_semaphore = Arc::new(Semaphore::new(config.thumb_concurrency));
         Self {
             config: Arc::new(config),
             services: Arc::new(Mutex::new(HashMap::new())),
             cron: Arc::new(Mutex::new(HashMap::new())),
-            thumbnail_semaphore: Arc::new(Semaphore::new(2)),
+            thumbnail_semaphore,
             thumbnail_locks: Arc::new(Mutex::new(HashMap::new())),
         }
     }

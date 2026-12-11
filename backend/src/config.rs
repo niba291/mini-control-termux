@@ -2,6 +2,7 @@ use std::{
     env,
     net::SocketAddr,
     path::{Path, PathBuf},
+    time::Duration,
 };
 
 use anyhow::{Context, Result, bail};
@@ -13,6 +14,10 @@ pub struct Config {
     pub root: PathBuf,
     pub root_prefix: PathBuf,
     pub cache_dir: PathBuf,
+    pub thumb_width: u32,
+    pub thumb_cache_limit_bytes: u64,
+    pub thumb_concurrency: usize,
+    pub thumb_timeout: Duration,
 }
 
 impl Config {
@@ -76,11 +81,67 @@ impl Config {
             "thumbnail cache ready"
         );
 
+        let thumb_width = match env::var("POCKET_THUMB_WIDTH") {
+            Ok(value) => {
+                let width = value
+                    .parse::<u32>()
+                    .with_context(|| format!("invalid POCKET_THUMB_WIDTH: {value}"))?;
+                if !(64..=1024).contains(&width) {
+                    bail!("POCKET_THUMB_WIDTH must be between 64 and 1024");
+                }
+                width
+            }
+            Err(_) => 320,
+        };
+
+        let thumb_cache_limit_bytes = match env::var("POCKET_THUMB_CACHE_MB") {
+            Ok(value) => {
+                let megabytes = value
+                    .parse::<u64>()
+                    .with_context(|| format!("invalid POCKET_THUMB_CACHE_MB: {value}"))?;
+                if !(1..=10240).contains(&megabytes) {
+                    bail!("POCKET_THUMB_CACHE_MB must be between 1 and 10240");
+                }
+                megabytes * 1024 * 1024
+            }
+            Err(_) => 512 * 1024 * 1024,
+        };
+
+        let thumb_concurrency = match env::var("POCKET_THUMB_CONCURRENCY") {
+            Ok(value) => {
+                let concurrency = value
+                    .parse::<usize>()
+                    .with_context(|| format!("invalid POCKET_THUMB_CONCURRENCY: {value}"))?;
+                if !(1..=8).contains(&concurrency) {
+                    bail!("POCKET_THUMB_CONCURRENCY must be between 1 and 8");
+                }
+                concurrency
+            }
+            Err(_) => 2,
+        };
+
+        let thumb_timeout = match env::var("POCKET_THUMB_TIMEOUT_SECS") {
+            Ok(value) => {
+                let seconds = value
+                    .parse::<u64>()
+                    .with_context(|| format!("invalid POCKET_THUMB_TIMEOUT_SECS: {value}"))?;
+                if !(1..=120).contains(&seconds) {
+                    bail!("POCKET_THUMB_TIMEOUT_SECS must be between 1 and 120");
+                }
+                Duration::from_secs(seconds)
+            }
+            Err(_) => Duration::from_secs(15),
+        };
+
         Ok(Self {
             addr,
             root,
             root_prefix,
             cache_dir,
+            thumb_width,
+            thumb_cache_limit_bytes,
+            thumb_concurrency,
+            thumb_timeout,
         })
     }
 
