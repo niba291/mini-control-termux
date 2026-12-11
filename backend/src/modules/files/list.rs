@@ -9,7 +9,10 @@ use tokio::fs;
 
 use crate::core::error::AppError;
 
-use super::path::{io_error, resolve};
+use super::{
+    path::{io_error, resolve},
+    thumbnail::ThumbnailKind,
+};
 
 pub const DEFAULT_PAGE_SIZE: usize = 200;
 
@@ -95,6 +98,7 @@ pub struct DirEntry {
     pub is_dir: bool,
     pub size: u64,
     pub modified: Option<u64>,
+    pub thumbnail_type: Option<String>,
 }
 
 #[derive(Debug)]
@@ -254,6 +258,13 @@ async fn describe(entry: PendingEntry) -> Result<DirEntry, AppError> {
         .map(|metadata| metadata.is_dir())
         .unwrap_or(entry.is_dir);
 
+    let thumbnail_type = if is_dir {
+        None
+    } else {
+        ThumbnailKind::from_extension(entry.path.extension().and_then(|ext| ext.to_str()))
+            .map(|kind| kind.as_str().to_string())
+    };
+
     Ok(DirEntry {
         name: entry.name,
         path: entry.path.to_string_lossy().into_owned(),
@@ -268,5 +279,6 @@ async fn describe(entry: PendingEntry) -> Result<DirEntry, AppError> {
             .and_then(|metadata| metadata.modified().ok())
             .and_then(|time| time.duration_since(UNIX_EPOCH).ok())
             .map(|duration| duration.as_secs()),
+        thumbnail_type,
     })
 }

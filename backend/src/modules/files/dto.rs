@@ -40,6 +40,7 @@ pub(super) struct FileEntry {
     pub(super) is_dir: bool,
     pub(super) size: u64,
     pub(super) modified: Option<u64>,
+    pub(super) thumbnail_type: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -60,6 +61,7 @@ impl From<list::DirEntry> for FileEntry {
             is_dir: entry.is_dir,
             size: entry.size,
             modified: entry.modified,
+            thumbnail_type: entry.thumbnail_type,
         }
     }
 }

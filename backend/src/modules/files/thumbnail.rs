@@ -40,6 +40,36 @@ const VIDEO_EXTENSIONS: &[&str] = &["mp4", "webm", "mkv", "mov", "avi", "m4v", "
 const IMAGE_EXTENSIONS: &[&str] = &["jpg", "jpeg", "png", "webp", "gif", "bmp", "tiff"];
 const PDF_EXTENSIONS: &[&str] = &["pdf"];
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum ThumbnailKind {
+    Video,
+    Image,
+    Pdf,
+}
+
+impl ThumbnailKind {
+    pub(super) fn from_extension(extension: Option<&str>) -> Option<Self> {
+        let extension = extension?.to_ascii_lowercase();
+        if VIDEO_EXTENSIONS.iter().any(|value| *value == extension) {
+            Some(Self::Video)
+        } else if IMAGE_EXTENSIONS.iter().any(|value| *value == extension) {
+            Some(Self::Image)
+        } else if PDF_EXTENSIONS.iter().any(|value| *value == extension) {
+            Some(Self::Pdf)
+        } else {
+            None
+        }
+    }
+
+    pub(super) fn as_str(self) -> &'static str {
+        match self {
+            Self::Video => "video",
+            Self::Image => "image",
+            Self::Pdf => "pdf",
+        }
+    }
+}
+
 pub(super) struct Thumbnail {
     pub(super) path: std::path::PathBuf,
     pub(super) etag: String,
@@ -59,14 +89,8 @@ fn hash_key(input: &str) -> String {
     hex
 }
 
-fn accepts(kind: &str, extension: Option<&str>) -> bool {
-    let extension = extension.unwrap_or_default().to_ascii_lowercase();
-    match kind {
-        "video" => VIDEO_EXTENSIONS.iter().any(|value| *value == extension),
-        "image" => IMAGE_EXTENSIONS.iter().any(|value| *value == extension),
-        "pdf" => PDF_EXTENSIONS.iter().any(|value| *value == extension),
-        _ => false,
-    }
+fn accepts(kind: ThumbnailKind, extension: Option<&str>) -> bool {
+    ThumbnailKind::from_extension(extension).is_some_and(|value| value == kind)
 }
 
 enum GenerationError {
@@ -90,38 +114,41 @@ impl From<GenerationError> for AppError {
 }
 
 async fn run(
-    kind: &str,
+    kind: ThumbnailKind,
     real: &Path,
     output: &Path,
     seek: Option<&str>,
 ) -> Result<(), GenerationError> {
-    let result = if kind == "pdf" {
-        timeout(
-            THUMBNAIL_TIMEOUT,
-            Command::new("pdftoppm")
-                .args(["-jpeg", "-singlefile", "-f", "1", "-l", "1", "-scale-to", "320"])
-                .arg(real)
-                .arg(output)
-                .kill_on_drop(true)
-                .stdout(std::process::Stdio::null())
-                .output(),
-        )
-        .await
-    } else {
-        let mut command = Command::new("ffmpeg");
-        command.args(["-y", "-loglevel", "error"]);
-        if let Some(seek) = seek {
-            command.args(["-ss", seek]);
+    let result = match kind {
+        ThumbnailKind::Pdf => {
+            timeout(
+                THUMBNAIL_TIMEOUT,
+                Command::new("pdftoppm")
+                    .args(["-jpeg", "-singlefile", "-f", "1", "-l", "1", "-scale-to", "320"])
+                    .arg(real)
+                    .arg(output)
+                    .kill_on_drop(true)
+                    .stdout(std::process::Stdio::null())
+                    .output(),
+            )
+            .await
         }
-        command.arg("-i").arg(real);
-        command.args([
-            "-an", "-frames:v", "1", "-vf", "scale=320:-2", "-q:v", "5", "-threads", "1",
-            "-update", "1", "-f", "image2",
-        ]);
-        command.arg(output);
-        command.kill_on_drop(true);
-        command.stdout(std::process::Stdio::null());
-        timeout(THUMBNAIL_TIMEOUT, command.output()).await
+        ThumbnailKind::Video | ThumbnailKind::Image => {
+            let mut command = Command::new("ffmpeg");
+            command.args(["-y", "-loglevel", "error"]);
+            if let Some(seek) = seek {
+                command.args(["-ss", seek]);
+            }
+            command.arg("-i").arg(real);
+            command.args([
+                "-an", "-frames:v", "1", "-vf", "scale=320:-2", "-q:v", "5", "-threads", "1",
+                "-update", "1", "-f", "image2",
+            ]);
+            command.arg(output);
+            command.kill_on_drop(true);
+            command.stdout(std::process::Stdio::null());
+            timeout(THUMBNAIL_TIMEOUT, command.output()).await
+        }
     };
 
     let output_result = result.map_err(|_| GenerationError::Timeout)?;
@@ -156,7 +183,7 @@ async fn verify(output: &Path) -> Result<(), GenerationError> {
 }
 
 async fn render(
-    kind: &str,
+    kind: ThumbnailKind,
     real: &Path,
     output: &Path,
     seek: Option<&str>,
@@ -167,7 +194,7 @@ async fn render(
 
 pub(super) async fn generate(
     state: &AppState,
-    kind: &str,
+    kind: ThumbnailKind,
     real: &Path,
 ) -> Result<Thumbnail, AppError> {
     let metadata = tokio::fs::metadata(real).await.map_err(|err| io_error(err, real))?;
@@ -177,7 +204,8 @@ pub(super) async fn generate(
 
     if !accepts(kind, real.extension().and_then(|ext| ext.to_str())) {
         return Err(AppError::NotFound(format!(
-            "unsupported extension for {kind}: {}",
+            "unsupported extension for {}: {}",
+            kind.as_str(),
             real.display()
         )));
     }
@@ -221,7 +249,7 @@ pub(super) async fn generate(
 
 async fn render_cached(
     state: &AppState,
-    kind: &str,
+    kind: ThumbnailKind,
     real: &Path,
     key: &str,
     dir: &Path,
@@ -243,28 +271,25 @@ async fn render_cached(
         .map_err(|_| AppError::Unavailable("thumbnail semaphore unavailable".to_string()))?;
 
     let pdf_prefix = dir.join(format!("{key}.tmp"));
-    let tmp_file = if kind == "pdf" {
-        dir.join(format!("{key}.tmp.jpg"))
-    } else {
-        dir.join(format!("{key}.jpg.tmp"))
+    let tmp_file = match kind {
+        ThumbnailKind::Pdf => dir.join(format!("{key}.tmp.jpg")),
+        ThumbnailKind::Video | ThumbnailKind::Image => dir.join(format!("{key}.jpg.tmp")),
     };
 
-    let result = if kind == "pdf" {
-        match run("pdf", real, &pdf_prefix, None).await {
+    let result = match kind {
+        ThumbnailKind::Pdf => match run(kind, real, &pdf_prefix, None).await {
             Ok(()) => verify(&tmp_file).await,
             Err(err) => Err(err),
-        }
-    } else if kind == "video" {
-        match render("video", real, &tmp_file, Some("0.1")).await {
+        },
+        ThumbnailKind::Video => match render(kind, real, &tmp_file, Some("0.1")).await {
             Ok(()) => Ok(()),
             Err(GenerationError::NoOutput) => {
                 let _ = tokio::fs::remove_file(&tmp_file).await;
-                render("video", real, &tmp_file, Some("0")).await
+                render(kind, real, &tmp_file, Some("0")).await
             }
             Err(err) => Err(err),
-        }
-    } else {
-        render("image", real, &tmp_file, None).await
+        },
+        ThumbnailKind::Image => render(kind, real, &tmp_file, None).await,
     };
 
     if let Err(err) = result {

@@ -257,7 +257,7 @@ async fn delete_entry(
 
 async fn serve_thumbnail(
     state: &AppState,
-    kind: &str,
+    kind: thumbnail::ThumbnailKind,
     query: &PathQuery,
     headers: &HeaderMap,
 ) -> Result<Response, AppError> {
@@ -276,7 +276,7 @@ async fn thumbnail_video(
     Query(query): Query<PathQuery>,
     headers: HeaderMap,
 ) -> Result<Response, AppError> {
-    serve_thumbnail(&state, "video", &query, &headers).await
+    serve_thumbnail(&state, thumbnail::ThumbnailKind::Video, &query, &headers).await
 }
 
 async fn thumbnail_image(
@@ -284,7 +284,7 @@ async fn thumbnail_image(
     Query(query): Query<PathQuery>,
     headers: HeaderMap,
 ) -> Result<Response, AppError> {
-    serve_thumbnail(&state, "image", &query, &headers).await
+    serve_thumbnail(&state, thumbnail::ThumbnailKind::Image, &query, &headers).await
 }
 
 async fn thumbnail_pdf(
@@ -292,7 +292,7 @@ async fn thumbnail_pdf(
     Query(query): Query<PathQuery>,
     headers: HeaderMap,
 ) -> Result<Response, AppError> {
-    serve_thumbnail(&state, "pdf", &query, &headers).await
+    serve_thumbnail(&state, thumbnail::ThumbnailKind::Pdf, &query, &headers).await
 }
 
 pub fn router() -> Router<AppState> {
