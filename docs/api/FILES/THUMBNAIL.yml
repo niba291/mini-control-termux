@@ -1,0 +1,39 @@
+info:
+  name: THUMBNAIL
+  type: http
+  seq: 4
+
+http:
+  method: GET
+  url: "{{HOST}}/api/files/thumbnail/video?path=/data/data/com.termux/files/home/test.mp4"
+  params:
+    - name: path
+      value: /data/data/com.termux/files/home/test.mp4
+      type: query
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |
+  ## Endpoints
+
+  - `GET /api/files/thumbnail/video?path=...`
+  - `GET /api/files/thumbnail/image?path=...`
+  - `GET /api/files/thumbnail/pdf?path=...`
+
+  ## Query
+
+  - `path`: ruta visible del archivo original.
+
+  ## Respuestas
+
+  - `200`: `image/jpeg` con el thumbnail generado.
+  - `304`: sin cambios cuando `If-None-Match` coincide con el `ETag`.
+  - `404`: extensión no soportada para el tipo solicitado.
+  - `400`: path inválido.
+  - `503`: fallo de generación del thumbnail.

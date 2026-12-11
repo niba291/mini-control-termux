@@ -1,7 +1,7 @@
 use std::{
     collections::HashMap,
     path::{Path, PathBuf},
-    sync::Arc,
+    sync::{Arc, Mutex as StdMutex},
 };
 
 use tokio::sync::{Mutex, Semaphore};
@@ -12,7 +12,7 @@ use crate::{
     modules::cron::dto::CronTask,
 };
 
-type ThumbnailLocks = Arc<Mutex<HashMap<String, Arc<Mutex<()>>>>>;
+pub(crate) type ThumbnailLocks = Arc<StdMutex<HashMap<String, Arc<Mutex<()>>>>>;
 
 #[derive(Clone)]
 pub struct AppState {
@@ -31,7 +31,7 @@ impl AppState {
             services: Arc::new(Mutex::new(HashMap::new())),
             cron: Arc::new(Mutex::new(HashMap::new())),
             thumbnail_semaphore,
-            thumbnail_locks: Arc::new(Mutex::new(HashMap::new())),
+            thumbnail_locks: Arc::new(StdMutex::new(HashMap::new())),
         }
     }
 

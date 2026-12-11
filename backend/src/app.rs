@@ -70,6 +70,8 @@ async fn method_not_allowed(method: Method, uri: Uri) -> AppError {
 }
 
 pub fn create_app(state: AppState) -> Router {
+    modules::files::spawn_background_tasks(state.clone());
+
     let cors = CorsLayer::permissive();
 
     Router::new()
