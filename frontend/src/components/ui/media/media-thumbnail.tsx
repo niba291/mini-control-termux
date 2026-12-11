@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { FileEntry } from "@/utils/api";
-import { getFileIcon, getMediaType } from "@/utils/media";
+import { getFileIcon } from "@/utils/media";
 
 interface MediaThumbnailProps {
   entry: FileEntry;
@@ -15,10 +15,7 @@ export default function MediaThumbnail({
 }: MediaThumbnailProps) {
   const [failedPath, setFailedPath] = useState<string | null>(null);
 
-  const name = entry.name.toLowerCase();
-  const isNonThumbnail = name.endsWith(".svg") || name.endsWith(".ico");
-  const type =
-    entry.is_dir || isNonThumbnail ? "none" : getMediaType(entry.name);
+  const type = entry.thumbnail_type;
   const isMedia = type === "image" || type === "video" || type === "pdf";
   const failed = failedPath === entry.path;
 

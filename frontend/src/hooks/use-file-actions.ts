@@ -115,6 +115,7 @@ export function useFileActions({
         is_dir: false,
         size: 0,
         modified: Math.floor(Date.now() / 1000),
+        thumbnail_type: null,
       });
     } catch (err) {
       setDocError(

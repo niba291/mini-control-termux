@@ -4,6 +4,7 @@ export interface FileEntry {
   is_dir: boolean;
   size: number;
   modified: number | null;
+  thumbnail_type: "video" | "image" | "pdf" | null;
 }
 
 export type FileSortField = "name" | "size" | "date";
