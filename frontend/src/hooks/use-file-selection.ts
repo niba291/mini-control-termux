@@ -83,7 +83,11 @@ export function useFileSelection({ path, entries }: UseFileSelectionOptions) {
 
   const changeSelectionMode = useCallback(
     (enabled: boolean) => {
-      if (!enabled) clearSelection();
+      if (!enabled) {
+        clearSelection()
+      }else{
+        setSelectionMode(enabled);
+      }
     },
     [clearSelection]
   );
