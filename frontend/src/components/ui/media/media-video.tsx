@@ -18,7 +18,6 @@ export default function MediaVideo({
   return (
     <video
       ref={videoRef}
-      key={src}
       controls
       preload="metadata"
       src={src}
