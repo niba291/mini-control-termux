@@ -245,7 +245,21 @@ pub(super) async fn generate(
     kind: ThumbnailKind,
     real: &Path,
 ) -> Result<Thumbnail, AppError> {
-    let metadata = tokio::fs::metadata(real).await.map_err(|err| io_error(err, real))?;
+    let requested = real;
+    let real = tokio::fs::canonicalize(requested)
+        .await
+        .map_err(|err| io_error(err, requested))?;
+
+    if !real.starts_with(state.root()) {
+        return Err(AppError::Forbidden(format!(
+            "path outside the allowed root: {}",
+            requested.display()
+        )));
+    }
+
+    let metadata = tokio::fs::metadata(&real)
+        .await
+        .map_err(|err| io_error(err, &real))?;
     if metadata.is_dir() {
         return Err(AppError::NotFound(format!("not a file: {}", real.display())));
     }
@@ -258,7 +272,7 @@ pub(super) async fn generate(
         )));
     }
 
-    let key = cache_key(real, &metadata, state.config().thumb_width);
+    let key = cache_key(&real, &metadata, state.config().thumb_width);
     let dir = cache_dir(state.config());
 
     let lock = {
@@ -279,7 +293,7 @@ pub(super) async fn generate(
     };
     in_flight.guard = Some(lock.lock_owned().await);
 
-    render_cached(state, kind, real, &key, &dir).await
+    render_cached(state, kind, &real, &key, &dir).await
 }
 
 struct InFlight {
@@ -785,6 +799,48 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(response.status(), StatusCode::NOT_FOUND);
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn http_returns_403_for_symlink_outside_root() {
+        use std::os::unix::fs::symlink;
+
+        let env = TestEnv::new(320);
+        let outside = env.dir.join("outside.png");
+        std::fs::write(&outside, b"outside").unwrap();
+        let link = env.root.join("escape.png");
+        symlink(&outside, &link).unwrap();
+
+        let response = app(&env.state)
+            .oneshot(request("image", &link, None))
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::FORBIDDEN);
+        let body = to_bytes(response.into_body(), usize::MAX).await.unwrap();
+        let json: serde_json::Value = serde_json::from_slice(&body).unwrap();
+        assert_eq!(json["error"], "forbidden");
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn http_serves_symlink_inside_root() {
+        use std::os::unix::fs::symlink;
+
+        let env = TestEnv::new(320);
+        let target = env.file("photo.png", b"original");
+        let key = env.key(&target);
+        std::fs::write(env.cache_file(&key, "jpg"), b"jpeg-body").unwrap();
+        let link = env.root.join("inside.png");
+        symlink(&target, &link).unwrap();
+
+        let response = app(&env.state)
+            .oneshot(request("image", &link, None))
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        let body = to_bytes(response.into_body(), usize::MAX).await.unwrap();
+        assert_eq!(body.as_ref(), b"jpeg-body".as_slice());
     }
 
     #[tokio::test]
